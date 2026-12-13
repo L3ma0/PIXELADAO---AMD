@@ -50,6 +50,9 @@ set "LARP_BORDERLESS_STRETCH=1"
 set "LARP_KEPT_MIPS_MB=256"
 rem VRAM por parte no log a cada 10 s.
 set "LARP_MEM_LOG=1"
+rem Sherex AMD 2.0: segura o streaming 384 MB antes do limite da placa e baixa o detalhe sozinho perto do limite (padrao do launcher em placa de 8 GB).
+set "LARP_POOL_LIMIT=1"
+set "LARP_DETAIL_GOVERNOR=1"
 rem Igual ao launcher: os pipelines que a preparacao e o jogo fizeram valem aqui tambem.
 set "LARP_RT=hardware"
 set "LARP_LAZY_PIPELINES=0"
