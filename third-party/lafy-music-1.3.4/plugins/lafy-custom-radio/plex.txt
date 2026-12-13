@@ -1,4 +1,4 @@
-# GTA6 Custom Radio - Plex Media Server
+# jogo Custom Radio - Plex Media Server
 #
 # Plays the music on your Plex server on the Custom station. Fill in server= and token= below,
 # then restart the game.

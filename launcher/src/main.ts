@@ -127,7 +127,7 @@ const TITLE_CASE: Values = {
 
 const MAX_LOG_LINES = 8000
 /** Sherex AMD: the VODKA release this Sherex build's engine is based on. */
-const VODKA_BASE = '0.6.3'
+const VODKA_BASE = '0.7.0'
 const app = document.querySelector<HTMLDivElement>('#app')!
 
 /* Application State */
@@ -1867,6 +1867,56 @@ async function checkPackageMissing(): Promise<void> {
   )
 }
 
+/** Sherex AMD 2.0: after an update confirmed with the clean (the mark), the cache goes and the shaders are
+ *  prepared at once; a config of a launcher before 2.0 (an older cache generation) with a cache is asked. */
+async function checkCacheEpoch(): Promise<void> {
+  let check: { mark: boolean; oldEpoch: boolean; hasCache: boolean; epoch: number }
+  try {
+    check = await invoke('cache_check', { config })
+  } catch {
+    return
+  }
+  cacheEpochNow = check.epoch
+  if (check.mark) {
+    await cleanCacheAndPrepare()
+    return
+  }
+  if (!check.oldEpoch) return
+  if (!check.hasCache) {
+    config.launch.cacheEpoch = check.epoch
+    await saveConfig()
+    return
+  }
+  setNotice(
+    `Esta versão do Sherex AMD (v${boot?.appVersion ?? ''}) traz um motor novo e precisa APAGAR O CACHE de shaders e pipelines e PREPARAR OS SHADERS DE NOVO para funcionar direito (a primeira preparação demora alguns minutos). Os seus saves, as configurações e o F10 ficam. Fazer agora?`,
+    false,
+    [
+      { label: 'Limpar e preparar agora', action: 'cache-clean', primary: true },
+      { label: 'Depois', action: 'dismiss-notice' },
+    ],
+  )
+}
+
+let cacheEpochNow = 0
+
+/** Sherex AMD 2.0: the cache removed, the generation saved, and the shaders prepared. */
+async function cleanCacheAndPrepare(): Promise<void> {
+  if (isBusyProcess() || runtimeBusy) {
+    setNotice('Feche o jogo para limpar o cache e preparar os shaders.', true)
+    return
+  }
+  try {
+    const report = await invoke<{ removed: string[]; failed: string[]; freed: number }>('clean_cache', { config })
+    if (cacheEpochNow) config.launch.cacheEpoch = cacheEpochNow
+    await saveConfig(`Cache apagado (${Math.round(report.freed / (1024 * 1024))} MB): preparando os shaders da versão nova`)
+  } catch (error) {
+    setNotice(error, true)
+    return
+  }
+  openPrep(true)
+  await launchProcess('shaders')
+}
+
 /** Sherex AMD 1.17: the paging file on a PC with little RAM (fixed 28 GB on the SSD), once a start
  *  of the launcher, until the player says "Agora não" for that same problem. */
 const PAGEFILE_LATER_KEY = 'sherex.pagefileLater'
@@ -2058,7 +2108,7 @@ function renderLafyTab(): string {
         ${renderLafySwitch('lafy-yt-download', 'YouTube: baixar as ferramentas sozinho', 'No primeiro uso do YouTube, o Lafy baixa o yt-dlp, o deno e o ffmpeg (~150 MB) das páginas oficiais deles no GitHub, na versão mais nova. Desligado: coloque você mesmo yt-dlp.exe, deno.exe e ffmpeg.exe na pasta tools do Lafy.', s.youtubeAutoDownload)}
       </div>
       <p class="setting-desc" style="margin-top:12px" id="lafy-note">${esc(lafyNote || 'Salva sozinho a cada mudança (e antes do Play).')}</p>
-      <p class="setting-desc" style="margin-top:10px">Lafy Music de augustodevforkadagta6, baseado no GTA 6 Custom Radio Station de kunaiss e no GTA6-FM de mastersword64; roda no VISE de letilav0. As configurações ficam em ${esc(s.dataDir)}.</p>
+      <p class="setting-desc" style="margin-top:10px">Lafy Music (github.com/dukezaummm/Lafy-Music), baseado no GTA 6 Custom Radio Station de kunaiss e no GTA6-FM de mastersword64; roda no VISE de letilav0. As configurações ficam em ${esc(s.dataDir)}.</p>
     </div>`
 }
 
@@ -4285,7 +4335,26 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       break
     case 'repair-package':
       setNotice()
-      await installUpdate(boot?.appVersion)
+      await installUpdate(boot?.appVersion, true, false)
+      break
+    case 'update-confirm': {
+      setNotice()
+      const pending = pendingUpdate
+      pendingUpdate = null
+      await installUpdate(pending?.tag, true)
+      break
+    }
+    case 'update-later':
+      pendingUpdate = null
+      setNotice()
+      if (versionsInstalling) {
+        versionsInstalling = null
+        drawVersions()
+      }
+      break
+    case 'cache-clean':
+      setNotice()
+      await cleanCacheAndPrepare()
       break
     case 'pagefile-fix': {
       setNotice()
@@ -5195,7 +5264,13 @@ async function checkForUpdates(manual: boolean): Promise<void> {
   }
 }
 
-async function installUpdate(tag?: string): Promise<void> {
+/** Sherex AMD 2.0: an update waiting for the player's yes (`update-confirm`). */
+let pendingUpdate: { tag?: string } | null = null
+
+/** Sherex AMD 2.0: `confirmed` false asks first: a new version needs the cache cleaned and the shaders
+ *  prepared again, which the next start does (`mark_clean_after_update`, `checkCacheEpoch`); `clean`
+ *  false for a reinstall of this same version (the package's missing files). */
+async function installUpdate(tag?: string, confirmed = false, clean = true): Promise<void> {
   if (updateInstalling) return
   if (isBusyProcess()) {
     setNotice('Feche o jogo antes de atualizar.', true)
@@ -5204,6 +5279,25 @@ async function installUpdate(tag?: string): Promise<void> {
   if (runtimeBusy) {
     setNotice(t('Wait for runtime installation to finish before updating.', 'Espere a instalação dos runtimes terminar antes de atualizar.'), true)
     return
+  }
+  if (!confirmed) {
+    pendingUpdate = { tag }
+    setNotice(
+      'Para a versão nova funcionar direito, o launcher precisa APAGAR O CACHE de shaders e pipelines e PREPARAR OS SHADERS DE NOVO depois de instalar (a primeira preparação demora alguns minutos). Os seus saves, as configurações e o F10 ficam. Atualizar agora?',
+      false,
+      [
+        { label: 'Atualizar e limpar o cache', action: 'update-confirm', primary: true },
+        { label: 'Agora não', action: 'update-later' },
+      ],
+    )
+    return
+  }
+  if (clean) {
+    try {
+      await invoke<void>('mark_clean_after_update')
+    } catch {
+      // the next start asks again (the config's cache generation)
+    }
   }
   updateInstalling = true
   updateDismissed = false
@@ -5974,7 +6068,9 @@ async function main(): Promise<void> {
   void refreshReady()
   void refreshSettings()
   void refreshBindings()
-  void checkPackageMissing().then(() => checkPagefile())
+  void checkPackageMissing()
+    .then(() => checkCacheEpoch())
+    .then(() => checkPagefile())
   if (config.paths.larpExe) {
     void refreshRuntimes(false)
   }

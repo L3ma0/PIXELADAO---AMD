@@ -1,16 +1,14 @@
-diff --git a/patches/lafy-1.2.1-plugin-original.cpp b/ref-forks-20261205/zip-lafy-music-20261212/Lafy-Music-1.2.1/src/plugin.cpp
-index cabe7bb..8345aa9 100644
---- a/patches/lafy-1.2.1-plugin-original.cpp
-+++ b/ref-forks-20261205/zip-lafy-music-20261212/Lafy-Music-1.2.1/src/plugin.cpp
-@@ -159,6 +159,7 @@ struct Config {
+--- /c/Dev/VIctory8GB/patches/lafy-1.3.4-plugin-original.cpp	2026-12-13 19:26:00.585071800 -0300
++++ src/plugin.cpp	2026-12-13 19:26:04.304716600 -0300
+@@ -160,6 +160,7 @@
      bool yt_auto_download = true, yt_auto_update = true;
      int  yt_cache_mb = 2048;
      bool spotify = true;                              // "Spotify" source on Custom
 +    std::string music_dir;                            // Sherex AMD: Local Music's folder (empty: the data folder's music)
      std::string spotify_player = "auto";              // auto | app | browser
      bool spotify_launch = true;
-     bool apple_music = GTA6CR_APPLE_MUSIC != 0;       // "Apple Music" source on Custom
-@@ -343,6 +344,9 @@ const char kDefaultIni[] =
+     bool apple_music = LAFYCR_APPLE_MUSIC != 0;       // "Apple Music" source on Custom
+@@ -347,6 +348,9 @@
      "; point instead of the song's stereo, and gets muffled behind you, far away and through the car\n"
      "spatial_sound=1\n"
      ";\n"
@@ -20,7 +18,7 @@ index cabe7bb..8345aa9 100644
      "; YouTube / YouTube Music: put video, album or playlist links in youtube.txt (one per line).\n"
      "; Each link becomes a music source on Custom, after Local Music; switch with the source buttons.\n"
      "; The first time, the mod downloads the tools it needs (yt-dlp, deno, ffmpeg; about 150 MB)\n"
-@@ -559,6 +563,11 @@ Config load_config(const std::wstring& path)
+@@ -565,6 +569,11 @@
          else if (k == "PAD_PREV" || k == "PAD_PREV_SOURCE") c.pad_prev = parse_pad(v);
          else if (k == "PAD_WHEEL_SOURCE") c.pad_wheel_source = parse_pad(v);
          else if (k == "SPOTIFY") c.spotify = atoi(v.c_str()) != 0;
@@ -31,8 +29,8 @@ index cabe7bb..8345aa9 100644
 +        }
          else if (k == "SPOTIFY_PLAYER") { c.spotify_player = v; for (auto& ch : c.spotify_player) ch = (char)tolower((unsigned char)ch); }
          else if (k == "SPOTIFY_LAUNCH") c.spotify_launch = atoi(v.c_str()) != 0;
- #if GTA6CR_APPLE_MUSIC
-@@ -2187,8 +2196,11 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
+ #if LAFYCR_APPLE_MUSIC
+@@ -2207,8 +2216,11 @@
      fm::world_mix_set_policy(&logf, g_game_sound ? g_cfg.world_genre.c_str() : "none", g_cfg.world_share,
                               g_cfg.wheel_mode);
  
@@ -45,7 +43,7 @@ index cabe7bb..8345aa9 100644
      std::vector<fm::Station> stations;
      if (!files.empty()) stations.push_back({L"Local Music", ""});
      g_has_local = !files.empty();
-@@ -2279,9 +2291,9 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
+@@ -2299,9 +2311,9 @@
          fm::level_start(&logf, dir, lc, files);
      }
      {   // Watch the music folder for new songs (also when it's empty: then Local Music appears with them)

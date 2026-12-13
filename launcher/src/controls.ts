@@ -305,7 +305,7 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'lafyMusic',
     label: 'Lafy Music (rádio no carro)',
-    description: 'Liga a rádio Lafy Music no carro: toca a sua pasta de músicas, links do YouTube ou o Spotify, com capa e volume na tela. No carro, segure a seta para a esquerda e escolha Lafy Music (F8 liga e desliga). Roda no VISE, que usa o mesmo arquivo do Kerosene; com os dois ligados, o Kerosene passa a ser carregado pelo próprio motor. Créditos: Lafy Music de augustodevforkadagta6, baseado no GTA 6 Custom Radio Station de kunaiss e no GTA6-FM de mastersword64; VISE de letilav0 (MIT). Vale na próxima vez que o jogo abrir.',
+    description: 'Liga a rádio Lafy Music no carro: toca a sua pasta de músicas, links do YouTube ou o Spotify, com capa e volume na tela. No carro, segure a seta para a esquerda e escolha Lafy Music (F8 liga e desliga). Roda no VISE, que usa o mesmo arquivo do Kerosene; com os dois ligados, o Kerosene passa a ser carregado pelo próprio motor. Créditos: Lafy Music (github.com/dukezaummm/Lafy-Music), baseado no GTA 6 Custom Radio Station de kunaiss e no GTA6-FM de mastersword64; VISE de letilav0 (MIT). Vale na próxima vez que o jogo abrir.',
     control: 'toggle',
   },
   {
@@ -323,7 +323,7 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'vramHold',
     label: 'Segurar a VRAM (cutscenes)',
-    description: 'Ajuda a placa a não passar do limite de memória, principalmente nas cutscenes, onde o jogo carrega personagens e cenário em detalhe máximo com a cidade ainda carregada. Nas cutscenes: quando a placa chega perto do limite, as texturas distantes da cidade afinam na hora para abrir espaço (a cutscene em si nunca é segurada, senão o jogo pula a cena). Precisa de "Teclado e mouse" ligado para o motor saber quando é cutscene. Ligado (qualquer modo menos Desligado), no jogo também: se a placa ficar acima do limite, o streaming das texturas desce até a metade, para sobrar espaço e o Windows conseguir devolver para a placa o que ele jogou na RAM (a "memória compartilhada"); sobe de novo quando sobra espaço. Automático: só nas cutscenes (abre espaço), em placas de 8 GB ou menos. Cutscenes + segurar no jogo: fora das cutscenes, quando a placa passa do limite, o jogo só carrega algo novo depois de jogar fora o que está longe (textura menos nítida por alguns segundos; pode atrapalhar missões). Bloqueio total no jogo: além disso, fora das cutscenes o streaming nunca passa do "Stream Budget" (mais textura massinha). Quando o jogo para esperando a área carregar, ele sempre solta, para nunca travar. Vale na próxima vez que o jogo abrir.',
+    description: 'Ajuda a placa a não passar do limite de memória, principalmente nas cutscenes, onde o jogo carrega personagens e cenário em detalhe máximo com a cidade ainda carregada. Nas cutscenes: quando a placa chega perto do limite, as texturas distantes da cidade afinam na hora para abrir espaço (a cutscene em si nunca é segurada, senão o jogo pula a cena). Precisa de "Teclado e mouse" ligado para o motor saber quando é cutscene. Ligado (qualquer modo menos Desligado), no jogo também: se a placa ficar acima do limite, o streaming das texturas desce até a metade, para sobrar espaço e o Windows conseguir devolver para a placa o que ele jogou na RAM (a "memória compartilhada"); sobe de novo quando sobra espaço. Automático: cutscenes + segurar no jogo (384 MB antes do limite), em placas de 8 GB ou menos. Cutscenes + segurar no jogo: fora das cutscenes, quando a placa passa do limite, o jogo só carrega algo novo depois de jogar fora o que está longe (textura menos nítida por alguns segundos; pode atrapalhar missões). Bloqueio total no jogo: além disso, fora das cutscenes o streaming nunca passa do "Stream Budget" (mais textura massinha). Quando o jogo para esperando a área carregar, ele sempre solta, para nunca travar. Vale na próxima vez que o jogo abrir.',
     control: 'select',
     choices: [
       ['auto', 'Automático'],
@@ -331,6 +331,17 @@ export const launchFields: LaunchFieldMeta[] = [
       ['scenes', 'Só nas cutscenes (abre espaço)'],
       ['game', 'Cutscenes + segurar no jogo'],
       ['total', 'Bloqueio total no jogo'],
+    ],
+  },
+  {
+    key: 'detailGovernor',
+    label: 'Ajuste automático de detalhe',
+    description: 'Quando a placa chega perto do limite de memória, baixa sozinho a distância de detalhe dos objetos (0,75, depois 0,5) e, se precisar, as texturas um nível, ANTES de estourar: depois de estourar, o Windows manda parte da memória da placa para a RAM e o fps não volta até fechar o jogo. Nas cutscenes age na hora (detalhe 0,25 e texturas dois níveis abaixo) e volta quando a cena acaba. Com espaço sobrando, devolve um degrau de cada vez. As suas opções do F10 não são mudadas no arquivo; o ajuste vale só enquanto precisa. Automático: ligado em placas de 8 GB ou menos. As cutscenes são reconhecidas com "Teclado e mouse" ligado. Vale na próxima vez que o jogo abrir.',
+    control: 'select',
+    choices: [
+      ['auto', 'Automático'],
+      ['on', 'Ligado'],
+      ['off', 'Desligado'],
     ],
   },
   {
@@ -502,6 +513,7 @@ export const graphicsTabFields: string[] = [
   'antiLag',
   'vramSaver',
   'vramHold',
+  'detailGovernor',
   'vramHoldMb',
   'waterFix',
   'rtOff',

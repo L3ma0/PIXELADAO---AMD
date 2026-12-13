@@ -136,13 +136,21 @@ pub struct LaunchOptions {
     /// Sherex AMD 1.17: the card's use the limiter holds at (`LARP_POOL_LIMIT_MB`); `None`: the
     /// system's budget less the engine's margin.
     pub vram_hold_mb: Option<u64>,
+    /// Sherex AMD 2.0: the engine's detail governor (`LARP_DETAIL_GOVERNOR`): near the card's budget
+    /// the object detail distance and the textures go down on their own, before it is past, and
+    /// back with room; in a scene at once. "auto" (on for a card of 8 GB or less), "on", "off".
+    pub detail_governor: String,
+    /// Sherex AMD 2.0: the cache's generation this config cleaned for (`cleanup::CACHE_EPOCH`); 0
+    /// in a config of a launcher before 2.0 (a field it lacks), so that one is asked to clean once.
+    #[serde(default)]
+    pub cache_epoch: u32,
     /// Sherex AMD 1.16.28: the Kerosene mod menu (MIT, ACDevkit), shipped in the package's
     /// `kerosene` folder and put beside vodka.exe while this is on (`process::sync_kerosene`):
     /// `xinput1_4.dll` and `mods\`. Off by default; turned off, only what the launcher put there
     /// goes (a Kerosene installed by hand stays).
     pub kerosene: bool,
     /// Sherex AMD 1.17: the Lafy Music radio (Spotify, YouTube links or a folder of songs on the car
-    /// radio; augustodevforkadagta6, from kunaiss's GTA 6 Custom Radio Station) on letilav0's VISE,
+    /// radio; dukezaummm/Lafy-Music, from kunaiss's GTA 6 Custom Radio Station) on letilav0's VISE,
     /// shipped in the package's `lafy` folder and put beside vodka.exe while this is on
     /// (`process::sync_lafy`). VISE takes `xinput1_4.dll`, so Kerosene is then loaded by the engine's own
     /// mod loader (`mods\`, `LARP_NO_MODS=0`). Off by default.
@@ -200,6 +208,8 @@ impl Default for LaunchOptions {
             ps_pad: "auto".into(),
             vram_hold: "auto".into(),
             vram_hold_mb: None,
+            detail_governor: "auto".into(),
+            cache_epoch: crate::cleanup::CACHE_EPOCH,
             kerosene: false,
             lafy_music: false,
         }

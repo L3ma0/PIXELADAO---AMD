@@ -1,10 +1,10 @@
 # Sherex AMD
 
-**O motor da VODKA 0.6.3 rodando em placa AMD.** A VODKA ([skuza-oss/vodka](https://github.com/skuza-oss/vodka)) é um fork do
+**O motor da VODKA 0.7.0 rodando em placa AMD.** A VODKA ([skuza-oss/vodka](https://github.com/skuza-oss/vodka)) é um fork do
 larp feito só para NVIDIA; em placa AMD ela cai. O Sherex AMD junta o **motor da VODKA** (a parte de processador, de onde vêm os
 ganhos dela) com o **tradutor de shaders do canal AMD do larp** e corrige a trava que a VODKA tem em placa AMD.
 
-**Versão atual: Sherex AMD 1.16.28, base VODKA 0.6.3**. Anterior: **Sherex AMD 1.15.28** (0.5.5), **1.14.28**, **1.13.28**, **1.12.28**, **1.11.28**, **1.10.28** e **1.9.28** (0.5.5) e **1.7.28** (0.5.4). Versão de teste: **Sherex RDNA 1.13.28**, a edição para placas AMD mais antigas (antes: Sherex AMD 1.8.28 e Sherex RDNA 1.8.28 de teste) (antes: 1.6.28 e 1.5.28 também sobre a 0.5.4, 1.4.28 e 1.3.28 também sobre a 0.5.2, 1.2.28 sobre a VODKA 0.5.1, 0.1.28 sobre a 0.5.0, 0.28 sobre a 0.4.14).
+**Versão atual: Sherex AMD 2.0.28, base VODKA 0.7.0**. Anterior: **Sherex AMD 1.16.28** (0.6.3), **1.15.28** (0.5.5), **1.14.28**, **1.13.28**, **1.12.28**, **1.11.28**, **1.10.28** e **1.9.28** (0.5.5) e **1.7.28** (0.5.4). Versão de teste: **Sherex RDNA 1.13.28**, a edição para placas AMD mais antigas (antes: Sherex AMD 1.8.28 e Sherex RDNA 1.8.28 de teste) (antes: 1.6.28 e 1.5.28 também sobre a 0.5.4, 1.4.28 e 1.3.28 também sobre a 0.5.2, 1.2.28 sobre a VODKA 0.5.1, 0.1.28 sobre a 0.5.0, 0.28 sobre a 0.4.14).
 O "28" do fim é o nome do Sherex e nunca muda: as versões seguem 1.3.28, 1.4.28, 1.5.28...
 
 Feito e jogado numa **RX 6600 8 GB** (Ryzen 5 5600G, 16 GB de RAM, Windows 11, sem SAM/ReBAR), console Series S, 1080p com FSR 4.
@@ -20,6 +20,32 @@ Feito e jogado numa **RX 6600 8 GB** (Ryzen 5 5600G, 16 GB de RAM, Windows 11, s
   - O launcher dela só atualiza para versões RDNA.
   - O launcher principal indica o Sherex RDNA como a versão ideal quando reconhece uma dessas placas, mas **nunca troca de edição sozinho**: você escolhe em Versões.
   - Ainda está em teste: os objetos que o jogo desenha com mesh shaders ainda não aparecem nessas placas, e o ray tracing em hardware fica desligado.
+
+## Novo na 2.0.28
+
+Testada numa RX 6600 8 GB + Ryzen 5 5600G + 16 GB (testes 39–55, com live), no benchmark de Vice City e numa missão pesada (o hospital).
+O foco: **a VRAM não estourar nem nas cutscenes**, porque depois que estoura o Windows joga parte da placa na RAM e o fps não volta.
+
+- **Base VODKA 0.7.0** (antes 0.6.3), com o tradutor de shaders do larp AMD e os shaders de substituição de sempre.
+- **A VRAM segura antes do limite**: no jogo, o streaming para **384 MB antes** do limite do Windows (o padrão "Automático" de
+  **"Segurar a VRAM"** agora faz cutscenes + jogo em placa de 8 GB ou menos). Nas cutscenes o motor abre espaço sem cortar a cena (a cena
+  cresce no máximo 256 MB) e o streaming da cidade cai na hora que a cena começa. A RAM parada do motor volta ao Windows.
+- **Ajuste automático de detalhe** (novo, aba Gráficos; `LARP_DETAIL_GOVERNOR`): perto do limite da placa, baixa sozinho a distância de
+  detalhe dos objetos (0,75, depois 0,5) e, se precisar, a textura um nível, **antes** de estourar; com folga, devolve um degrau por vez.
+  Nas cutscenes age na hora (detalhe 0,25 e textura dois níveis abaixo) e volta quando a cena acaba. As suas opções do F10 não mudam no
+  arquivo. Automático: ligado em placa de 8 GB ou menos.
+- **Preparação dos shaders leve**: grava cada pipeline e solta (antes chegava a segurar 20 GB num PC de 16).
+- **Lista de pipelines no pacote**: a primeira preparação de quem instala já faz os ~112 mil pipelines do jogo; com "Enviar logs" ligado,
+  os pipelines novos de cada partida vão junto do log.
+- **Cache limpo na atualização**: motor e tradutor novos, então o cache antigo não serve. Ao atualizar, o launcher pergunta antes e, com o
+  seu OK, **apaga o cache de shaders e pipelines e prepara os shaders de novo** na abertura seguinte (alguns minutos). Quem já está na
+  2.0.28 vindo de uma versão anterior recebe a mesma pergunta uma vez. Saves, configurações e F10 ficam.
+- **Lafy Music 1.3.4** ([dukezaummm/Lafy-Music](https://github.com/dukezaummm/Lafy-Music), rádio no carro, opção na aba Game): os dados da
+  rádio mudaram para `plugins\lafy-custom-radio\`; o launcher leva as suas músicas, links e configurações da pasta antiga sozinho.
+- **Launcher**: uma janela só (configurações que não somem), aviso dos controles, opção do controle de PlayStation, presets por placa (até a
+  RX 9070 XT e placas de 4 GB), núcleo NVIDIA, checagem da memória virtual, mod menu que vem com a atualização e console com o nível de cada linha.
+- **Logs**: leitores de disco com prioridade ajustável (`LARP_DSTORAGE_PRIORITY`) e uma linha com a memória do ray tracing.
+- **Ainda em aberto**: em cutscenes longas numa missão pesada o fps ainda cai um pouco (12–13 contra 14 fora delas na RX 6600).
 
 ## Novo na 1.16.28
 

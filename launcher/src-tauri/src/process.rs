@@ -360,6 +360,7 @@ const MANAGED_LARP_ENV_KEYS: &[&str] = &[
     "LARP_DUALSENSE",
     "LARP_POOL_LIMIT",
     "LARP_POOL_LIMIT_MB",
+    "LARP_DETAIL_GOVERNOR",
     "LARP_PIPELINE_SEED",
     "LARP_DS_HAPTICS",
     "LARP_DS_TRIGGER_STRENGTH",
@@ -643,6 +644,10 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
     if let Some(mode) = ps_pad_mode(&launch.ps_pad) {
         child.env("LARP_DUALSENSE", mode);
     }
+    // Sherex AMD 2.0: the detail governor ("auto": on for a card of 8 GB or less).
+    if governor_on(&launch.detail_governor, crate::hardware::detect().vram()) {
+        child.env("LARP_DETAIL_GOVERNOR", "1");
+    }
     // Sherex AMD 1.17: "Segurar a VRAM": the streamed pool's limiter.
     if let Some(mode) = vram_hold_mode(&launch.vram_hold, crate::hardware::detect().vram()) {
         child.env("LARP_POOL_LIMIT", mode);
@@ -752,7 +757,19 @@ fn vram_hold_mode(choice: &str, vram: usize) -> Option<&'static str> {
         "scenes" => Some("cenas"),
         "game" => Some("1"),
         "total" => Some("total"),
-        _ => (vram == 0 || vram < 9 << 30).then_some("cenas"),
+        // Sherex AMD 2.0: "auto" holds in the game too on a card of 8 GB or less (the hospital
+        // tests 47-55, 13/12: held 384 MB under the budget, scenes with a bounded allowance).
+        _ => (vram == 0 || vram < 9 << 30).then_some("1"),
+    }
+}
+
+/// Sherex AMD 2.0: whether the detail governor runs: "on", "off", or "auto" (on for a card of
+/// 8 GB or less: an 8 GB card reports 7.8-8 GiB, a 10 GB one 9.98; and on an unknown one).
+fn governor_on(choice: &str, vram: usize) -> bool {
+    match choice.trim().to_ascii_lowercase().as_str() {
+        "on" => true,
+        "off" => false,
+        _ => vram == 0 || vram < 9 << 30,
     }
 }
 
@@ -1014,11 +1031,11 @@ fn sync_kerosene_with(root: &Path, on: bool, loader: bool) -> Option<String> {
 
 /// Sherex AMD 1.17: the Lafy Music radio the package carries (`lafy\`: VISE's `xinput1_4.dll` and
 /// `vise_core.dll`, `vise.ini`, `profiles\`, `plugins\vise-luau.asi` (Lafy Music), its data in
-/// `plugins\gta6-custom-radio\` and `scripts\lafy\`), and the file the launcher leaves when it put it there.
+/// `plugins\lafy-custom-radio\` and `scripts\lafy\`), and the file the launcher leaves when it put it there.
 const LAFY_DIR: &str = "lafy";
 const LAFY_MARK: &str = "plugins\\Lafy-pelo-launcher.txt";
 /// What of [`LAFY_DIR`] goes back out when the option is turned off (the radio's settings, the
-/// player's links and songs in `plugins\gta6-custom-radio\` stay).
+/// player's links and songs in `plugins\lafy-custom-radio\` stay).
 const LAFY_FILES: &[&str] = &["xinput1_4.dll", "vise_core.dll", "plugins\\vise-luau.asi"];
 
 /// Sherex AMD 1.17: puts the package's Lafy Music and VISE beside vodka.exe (in `root`) when `on`, and
@@ -1057,6 +1074,8 @@ fn sync_lafy(root: &Path, on: bool) -> Option<String> {
         let _ = fs::create_dir_all(&backup);
         let _ = fs::rename(&dll, backup.join("xinput1_4.dll"));
     }
+    // Sherex AMD 2.0: Lafy Music 1.3.3 on keeps its data in `plugins\lafy-custom-radio\`.
+    crate::lafy::migrate(root);
     let copied = LAFY_FILES.iter().all(|f| {
         let to = root.join(f);
         to.parent().is_none_or(|p| fs::create_dir_all(p).is_ok()) && fs::copy(source.join(f), &to).is_ok()
@@ -2010,9 +2029,13 @@ mod tests {
         assert_eq!(ps_pad_mode(""), None);
         assert_eq!(ps_pad_mode("direct"), Some("native"));
         assert_eq!(ps_pad_mode("remapper"), Some("0"));
-        assert_eq!(vram_hold_mode("auto", 8 * GIB - (200 << 20)), Some("cenas"));
-        assert_eq!(vram_hold_mode("auto", 4 * GIB), Some("cenas"));
-        assert_eq!(vram_hold_mode("auto", 0), Some("cenas"));
+        assert_eq!(vram_hold_mode("auto", 8 * GIB - (200 << 20)), Some("1"));
+        assert_eq!(vram_hold_mode("auto", 4 * GIB), Some("1"));
+        assert_eq!(vram_hold_mode("auto", 0), Some("1"));
+        assert!(governor_on("auto", 8 * GIB - (200 << 20)));
+        assert!(!governor_on("auto", 16 * GIB));
+        assert!(governor_on("on", 16 * GIB));
+        assert!(!governor_on("off", 8 * GIB));
         assert_eq!(vram_hold_mode("auto", 10 * GIB - (50 << 20)), None);
         assert_eq!(vram_hold_mode("auto", 16 * GIB), None);
         assert_eq!(vram_hold_mode("off", 8 * GIB), None);
@@ -2067,11 +2090,11 @@ mod tests {
         fs::write(k.join("mods").join("Kerosene.asi"), b"asi").unwrap();
         fs::write(k.join("mods").join("ViceHook.dll"), b"hook").unwrap();
         let l = root.join(LAFY_DIR);
-        fs::create_dir_all(l.join("plugins").join("gta6-custom-radio")).unwrap();
+        fs::create_dir_all(l.join("plugins").join("lafy-custom-radio")).unwrap();
         fs::write(l.join("xinput1_4.dll"), b"vise loader").unwrap();
         fs::write(l.join("vise_core.dll"), b"core").unwrap();
         fs::write(l.join("plugins").join("vise-luau.asi"), b"lafy").unwrap();
-        fs::write(l.join("plugins").join("gta6-custom-radio").join("radio.ini"), b"spotify=1").unwrap();
+        fs::write(l.join("plugins").join("lafy-custom-radio").join("radio.ini"), b"spotify=1").unwrap();
         // Kerosene alone: its loader.
         assert!(sync_lafy(root, false).is_none());
         assert!(sync_kerosene_with(root, true, true).is_some());
@@ -2084,13 +2107,13 @@ mod tests {
         assert!(root.join("vise_core.dll").is_file() && root.join("plugins").join("vise-luau.asi").is_file());
         assert!(!root.join("kerosene-backup").exists() && !root.join("lafy-backup").exists());
         // The player's radio settings are never written over.
-        fs::write(root.join("plugins").join("gta6-custom-radio").join("radio.ini"), b"spotify=0").unwrap();
+        fs::write(root.join("plugins").join("lafy-custom-radio").join("radio.ini"), b"spotify=0").unwrap();
         assert!(sync_lafy(root, true).is_none());
-        assert_eq!(fs::read(root.join("plugins").join("gta6-custom-radio").join("radio.ini")).unwrap(), b"spotify=0");
+        assert_eq!(fs::read(root.join("plugins").join("lafy-custom-radio").join("radio.ini")).unwrap(), b"spotify=0");
         // Lafy off: VISE goes, the radio's files stay, Kerosene gets its loader back.
         assert!(sync_lafy(root, false).is_some());
         assert!(!root.join("vise_core.dll").exists() && !root.join("plugins").join("vise-luau.asi").exists());
-        assert!(root.join("plugins").join("gta6-custom-radio").join("radio.ini").is_file());
+        assert!(root.join("plugins").join("lafy-custom-radio").join("radio.ini").is_file());
         assert!(sync_kerosene_with(root, true, true).is_some());
         assert_eq!(fs::read(root.join("xinput1_4.dll")).unwrap(), b"kerosene loader");
     }

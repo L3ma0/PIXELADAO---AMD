@@ -1,7 +1,8 @@
 //! Sherex AMD 1.17: the Lafy Music radio's own settings, read and written by the launcher's Lafy Music
 //! page: Local Music's folder, the YouTube links, the source Custom starts on, and the Spotify and
-//! YouTube switches. Lafy Music (augustodevforkadagta6, from kunaiss's GTA 6 Custom Radio Station)
-//! keeps them beside its plugin, in `plugins\gta6-custom-radio\` next to vodka.exe: `radio.ini`
+//! YouTube switches. Lafy Music (dukezaummm, from kunaiss's GTA 6 Custom Radio Station) keeps them
+//! beside its plugin, in `plugins\lafy-custom-radio\` next to vodka.exe (`plugins\gta6-custom-radio\`
+//! up to 1.3.2, moved over by [`migrate`] as the plugin does): `radio.ini`
 //! (only the keys below change; every other line and comment stays), `youtube.txt` (one link a
 //! line, `Name=link` names one; its `#` lines stay) and `state.ini` (`custom_source`, which the
 //! plugin writes itself as the player switches sources).
@@ -12,8 +13,19 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
-/// The radio's data folder under vodka.exe's folder.
-const DATA: &str = "plugins\\gta6-custom-radio";
+/// The radio's data folder under vodka.exe's folder (Lafy Music 1.3.3 on), and its name before.
+const DATA: &str = "plugins\\lafy-custom-radio";
+const OLD_DATA: &str = "plugins\\gta6-custom-radio";
+
+/// Sherex AMD 2.0: the data folder of a Lafy Music before 1.3.3 (the player's songs, links and
+/// settings) becomes the new one where that is not there yet, as the plugin itself does at its
+/// start: the launcher's page reads and writes the new one before the game has run.
+pub fn migrate(root: &Path) {
+    let (old, new) = (root.join(OLD_DATA), root.join(DATA));
+    if old.is_dir() && !new.exists() {
+        let _ = fs::rename(&old, &new);
+    }
+}
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -37,6 +49,7 @@ pub struct LafySettings {
 }
 
 fn data_dir(root: &Path) -> PathBuf {
+    migrate(root);
     root.join(DATA)
 }
 

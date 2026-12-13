@@ -28,6 +28,85 @@ pub struct Report {
     pub freed: u64,
 }
 
+/// Sherex AMD 2.0: the cache's generation: a launcher whose config has an older one asks to clean
+/// the cache and prepare the shaders again (a new engine and translator: what the old ones left is
+/// of no use and holds the disk), once.
+pub const CACHE_EPOCH: u32 = 2;
+/// Sherex AMD 2.0: left in the launcher's folder when an update was confirmed: the next start
+/// cleans the cache and prepares the shaders without asking again.
+const CLEAN_MARK: &str = "limpar-cache-pendente.txt";
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CacheCheck {
+    /// An update confirmed with the clean: do it now, unasked.
+    pub mark: bool,
+    /// The config's cache generation is older than [`CACHE_EPOCH`].
+    pub old_epoch: bool,
+    /// The cache folder holds anything.
+    pub has_cache: bool,
+    pub epoch: u32,
+}
+
+/// Sherex AMD 2.0: an update was confirmed with the cache's clean ([`CLEAN_MARK`]).
+pub fn mark_clean(base: &Path) -> Result<()> {
+    fs::create_dir_all(base)?;
+    fs::write(base.join(CLEAN_MARK), "O launcher do Sherex AMD apaga o cache e prepara os shaders na próxima abertura (atualização confirmada).\r\n")?;
+    Ok(())
+}
+
+pub fn cache_check(config: &Config, base: &Path) -> CacheCheck {
+    let has_cache = fs::read_dir(&config.paths.cache_dir).is_ok_and(|mut d| d.next().is_some());
+    CacheCheck {
+        mark: base.join(CLEAN_MARK).is_file(),
+        old_epoch: config.launch.cache_epoch < CACHE_EPOCH,
+        has_cache,
+        epoch: CACHE_EPOCH,
+    }
+}
+
+/// Sherex AMD 2.0: the shader and pipeline caches removed (the cache folder and the old leftovers
+/// beside the program), and the update's mark; saves and settings stay.
+pub fn clean_cache(config: &Config, base: &Path) -> Result<Report> {
+    let running = crate::pcsetup::processes();
+    if let Some(name) = BUSY.iter().find(|n| running.iter().any(|r| r == *n)) {
+        bail!("Feche o jogo antes de limpar o cache ({name} ainda está aberto).");
+    }
+    let program = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_owned));
+    let local = std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("sherex-amd"));
+    let guarded: Vec<PathBuf> = [Some(config.paths.game_dir.clone()), program.clone()].into_iter().flatten().collect();
+    let mut report = Report::default();
+    let mut targets = vec![config.paths.cache_dir.clone()];
+    if let Some(l) = &local {
+        targets.push(l.join("cache"));
+    }
+    if let Some(p) = &program {
+        targets.push(p.join("cache"));
+    }
+    targets.dedup();
+    for target in targets {
+        if target.as_os_str().is_empty()
+            || target.parent().is_none_or(|p| p.parent().is_none())
+            || guarded.iter().any(|g| !g.as_os_str().is_empty() && g.starts_with(&target))
+        {
+            continue;
+        }
+        let Ok(meta) = fs::symlink_metadata(&target) else { continue };
+        let bytes = size_of(&target);
+        let done = if meta.is_dir() { fs::remove_dir_all(&target) } else { fs::remove_file(&target) };
+        match done {
+            Ok(()) => {
+                report.freed += bytes;
+                report.removed.push(target.display().to_string());
+            }
+            Err(e) => report.failed.push(format!("{}: {e}", target.display())),
+        }
+    }
+    let _ = fs::create_dir_all(&config.paths.cache_dir);
+    let _ = fs::remove_file(base.join(CLEAN_MARK));
+    Ok(report)
+}
+
 /// The processes that must not be running while their files go.
 const BUSY: [&str; 4] = ["vodka.exe", "vodka-nvidia.exe", "game_scarlett_master.exe", "larp.exe"];
 

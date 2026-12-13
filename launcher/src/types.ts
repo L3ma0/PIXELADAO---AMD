@@ -71,6 +71,10 @@ export interface LaunchOptions {
   vramHold: string
   /** Sherex AMD 1.17: the card's use it holds at, LARP_POOL_LIMIT_MB (null: the system's limit). */
   vramHoldMb: number | null
+  /** Sherex AMD 2.0: the detail governor, LARP_DETAIL_GOVERNOR: 'auto', 'on' or 'off'. */
+  detailGovernor: string
+  /** Sherex AMD 2.0: the cache generation this config cleaned for (cleanup::CACHE_EPOCH). */
+  cacheEpoch: number
   /** Sherex AMD 1.16.28: the bundled Kerosene mod menu beside vodka.exe. */
   kerosene: boolean
   /** Sherex AMD 1.17: the bundled Lafy Music radio (on VISE) beside vodka.exe. */

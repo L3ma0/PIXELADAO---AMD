@@ -201,6 +201,31 @@ fn start_process(
     reply(state.runner.start(app, &state.base, config, kind, changes, lang.as_deref()))
 }
 
+/// Sherex AMD 2.0: whether the cache has to be cleaned (an update confirmed, or a config of a
+/// launcher before 2.0) ([`cleanup::cache_check`]).
+#[tauri::command]
+fn cache_check(state: State<'_, Launcher>, config: Config) -> cleanup::CacheCheck {
+    cleanup::cache_check(&config, &state.base)
+}
+
+/// Sherex AMD 2.0: the shader and pipeline caches removed ([`cleanup::clean_cache`]).
+#[tauri::command]
+async fn clean_cache(state: State<'_, Launcher>, config: Config) -> Reply<cleanup::Report> {
+    if state.runner.busy() {
+        return Err("Feche o jogo antes de limpar o cache.".into());
+    }
+    let base = state.base.clone();
+    async_runtime::spawn_blocking(move || reply(cleanup::clean_cache(&config, &base)))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Sherex AMD 2.0: an update confirmed with the cache's clean: the next start does it.
+#[tauri::command]
+fn mark_clean_after_update(state: State<'_, Launcher>) -> Reply<()> {
+    reply(cleanup::mark_clean(&state.base))
+}
+
 /// Sherex AMD: "Limpeza total" (`cleanup`).
 #[tauri::command]
 async fn clean_all(state: State<'_, Launcher>, config: Config, keep_saves: bool) -> Reply<cleanup::Report> {
@@ -666,6 +691,9 @@ fn main() {
             saves_use,
             open_folder,
             clean_all,
+            cache_check,
+            clean_cache,
+            mark_clean_after_update,
             graphics_presets,
             desktop_shortcut,
             set_desktop_shortcut,
