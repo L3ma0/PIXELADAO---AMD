@@ -217,6 +217,11 @@ const REASONS: &[(&str, &str)] = &[
         "none of DLSS, FSR and XeSS is there, or no hook of the title's frame reset",
         "sem DLSS, FSR ou XeSS, ou sem hook do reset de quadro do jogo",
     ),
+    // (VODKA 0.7.0)
+    (
+        "a crash was reported after changing reflections during play",
+        "o jogo já caiu ao trocar os reflexos durante a partida",
+    ),
 ];
 
 /// The status lines' sentences (`super::ours_status`), the more particular first.

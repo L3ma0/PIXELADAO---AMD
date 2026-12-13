@@ -120,11 +120,33 @@ pub struct LaunchOptions {
     /// XInput pad, key caps for the keyboard), "playstation" (always: a DualShock through
     /// DS4Windows or Steam shows as an Xbox pad), "xbox" or "keys".
     pub prompts: String,
+    /// Sherex AMD 1.17: how a DualShock 4 or DualSense comes in (`LARP_DUALSENSE`): "auto" (read
+    /// straight from HID, giving way to the Xbox pad Steam or DS4Windows makes of it), "direct"
+    /// (straight only: while it reports, a virtual pad is left out, so no press arrives twice) or
+    /// "remapper" (not read straight: only the Xbox pad of Steam or DS4Windows). Players with a
+    /// PS4 pad could not play (12/12): a way out that needs no one's help.
+    pub ps_pad: String,
+    /// Sherex AMD 1.17: the engine's limiter of the streamed pool (`LARP_POOL_LIMIT`): "auto" (as
+    /// "scenes" on a card of 8 GB or less), "off", "scenes" (room made in the cutscenes, the city's far
+    /// textures thinned at once; nothing held there, or the title cuts them short), "game" (also,
+    /// out of them, the pool held while the card is past its limit) or "total" (also never past the
+    /// stream budget out of them). The 13/12 benchmark: the pool rose ~1 GB past the stream budget
+    /// in cutscenes.
+    pub vram_hold: String,
+    /// Sherex AMD 1.17: the card's use the limiter holds at (`LARP_POOL_LIMIT_MB`); `None`: the
+    /// system's budget less the engine's margin.
+    pub vram_hold_mb: Option<u64>,
     /// Sherex AMD 1.16.28: the Kerosene mod menu (MIT, ACDevkit), shipped in the package's
     /// `kerosene` folder and put beside vodka.exe while this is on (`process::sync_kerosene`):
     /// `xinput1_4.dll` and `mods\`. Off by default; turned off, only what the launcher put there
     /// goes (a Kerosene installed by hand stays).
     pub kerosene: bool,
+    /// Sherex AMD 1.17: the Lafy Music radio (Spotify, YouTube links or a folder of songs on the car
+    /// radio; augustodevforkadagta6, from kunaiss's GTA 6 Custom Radio Station) on letilav0's VISE,
+    /// shipped in the package's `lafy` folder and put beside vodka.exe while this is on
+    /// (`process::sync_lafy`). VISE takes `xinput1_4.dll`, so Kerosene is then loaded by the engine's own
+    /// mod loader (`mods\`, `LARP_NO_MODS=0`). Off by default.
+    pub lafy_music: bool,
 }
 
 /// Sherex AMD: see [`LaunchOptions::sherex_defaults`].
@@ -175,7 +197,11 @@ impl Default for LaunchOptions {
             water_fix: false,
             fill_screen: "stretch".into(),
             prompts: "auto".into(),
+            ps_pad: "auto".into(),
+            vram_hold: "auto".into(),
+            vram_hold_mb: None,
             kerosene: false,
+            lafy_music: false,
         }
     }
 }

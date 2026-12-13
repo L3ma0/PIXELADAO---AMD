@@ -44,6 +44,10 @@ pub struct Check {
 }
 
 impl Check {
+    /// Sherex AMD 1.17: the pagefile check when it could not run.
+    pub fn unknown_pagefile() -> Self {
+        Self::new("pagefile", "Memória virtual (paginação)", Status::Info, "Não deu para ler.")
+    }
     fn new(id: &'static str, title: &'static str, status: Status, detail: impl Into<String>) -> Self {
         Self { id, title, status, detail: detail.into(), fix: None, admin: false, reboot: false }
     }
@@ -295,55 +299,142 @@ fn managed_pagefile_drives(paging_files: &str, existing: Option<&str>, sys_drive
     drives
 }
 
+/// Sherex AMD 1.17: a PC with less RAM than this (16 GB shows as ~15.4) gets the paging file fixed
+/// at [`FIXED_PAGEFILE_MB`] on the system drive: system managed, it starts small after a restart of
+/// Windows (an RX 6600 + 16 GB: the commit limit fell to ~31.7 GB, the layer stopped sending
+/// textures, all grey) and grows only once the game already ran out; on a hard disk it is too slow.
+const SMALL_RAM_GB: f64 = 20.0;
+const FIXED_PAGEFILE_MB: u64 = 28 * 1024;
+
+/// What the pagefile fix sets: fixed on the system drive, or system managed (upstream's).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PagefileFix {
+    None,
+    Fixed,
+    Managed,
+}
+
+/// Sherex AMD 1.17: the pagefile's status and fix for a PC of `ram_mb` with it `on_hdd`.
+fn pagefile_verdict(state: &Pagefile, ram_mb: u64, on_hdd: bool) -> (Status, PagefileFix) {
+    let small = ram_mb > 0 && (ram_mb as f64) < SMALL_RAM_GB * 1024.0;
+    let wanted_mb = (if small { 40 } else { 36 } * 1024u64).saturating_sub(ram_mb).max(16 * 1024);
+    let fix = if small { PagefileFix::Fixed } else { PagefileFix::Managed };
+    match state {
+        Pagefile::None => (Status::Bad, fix),
+        _ if on_hdd => (Status::Warn, PagefileFix::Fixed),
+        Pagefile::Managed if small => (Status::Warn, PagefileFix::Fixed),
+        Pagefile::Managed => (Status::Ok, PagefileFix::None),
+        Pagefile::Custom(mb) if *mb >= wanted_mb => (Status::Ok, PagefileFix::None),
+        Pagefile::Custom(_) => (Status::Bad, fix),
+    }
+}
+
+/// Every drive a pagefile is on (`PagingFiles`, and `ExistingPageFiles` for `?:`).
+fn pagefile_drives(paging_files: &str, existing: Option<&str>, sys_drive: &str) -> Vec<String> {
+    let mut drives = managed_pagefile_drives(paging_files, existing, sys_drive);
+    for entry in paging_files.split("\\0").map(str::trim).filter(|e| !e.is_empty()) {
+        if let Some(d) = extract_drive(entry)
+            && !drives.contains(&d)
+        {
+            drives.push(d);
+        }
+    }
+    drives
+}
+
+/// Sherex AMD 1.17: whether `drive` (`C:`) is on a hard disk (`Get-PhysicalDisk` MediaType HDD);
+/// `None` when Windows does not say.
+fn drive_is_hdd(drive: &str) -> Option<bool> {
+    let letter = drive.trim_end_matches(':');
+    if letter.len() != 1 || !letter.chars().all(|c| c.is_ascii_alphabetic()) {
+        return None;
+    }
+    let script = format!(
+        "$n = (Get-Partition -DriveLetter {letter} -ErrorAction Stop).DiskNumber; (Get-PhysicalDisk | Where-Object DeviceId -eq \"$n\").MediaType"
+    );
+    let text = run("powershell.exe", &["-NoProfile", "-NonInteractive", "-Command", &script])?;
+    match text.trim().to_ascii_uppercase().as_str() {
+        "HDD" => Some(true),
+        "SSD" | "SCM" => Some(false),
+        _ => None,
+    }
+}
+
 fn check_pagefile(facts: &Facts) -> Check {
-    let title = "Windows pagefile";
+    let title = "Memória virtual (paginação)";
     let raw = reg_value(MEMORY_KEY, "PagingFiles");
     let state = raw.as_deref().map(parse_pagefile);
     let ram_mb = (facts.ram_gb.max(0.0) * 1024.0) as u64;
-    let min_commit_mb: u64 = 36 * 1024;
-    let wanted_mb = min_commit_mb.saturating_sub(ram_mb).max(16 * 1024);
     let sys_drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
-    match state {
-        Some(Pagefile::Managed) => {
-            let existing = reg_value(MEMORY_KEY, "ExistingPageFiles");
-            let drives = managed_pagefile_drives(raw.as_deref().unwrap_or(""), existing.as_deref(), &sys_drive);
-            let best = drives
-                .iter()
-                .filter_map(|d| free_gb(Path::new(&format!("{d}\\"))).map(|free| (d.as_str(), free)))
-                .max_by(|a, b| a.1.total_cmp(&b.1));
-            if let Some((drive, free)) = best
-                && free < 20.0
-            {
+    let Some(state) = state else {
+        return Check::new("pagefile", title, Status::Info, "Não deu para ler.");
+    };
+    let existing = reg_value(MEMORY_KEY, "ExistingPageFiles");
+    let hdd: Vec<String> = if state == Pagefile::None {
+        Vec::new()
+    } else {
+        pagefile_drives(raw.as_deref().unwrap_or(""), existing.as_deref(), &sys_drive)
+            .into_iter()
+            .filter(|d| drive_is_hdd(d) == Some(true))
+            .collect()
+    };
+    let (status, fix) = pagefile_verdict(&state, ram_mb, !hdd.is_empty());
+    let ram = facts.ram_gb.round();
+    let room = free_gb(Path::new(&format!("{sys_drive}\\"))).unwrap_or(0.0);
+    let fixed_room = room + 1.0 >= (FIXED_PAGEFILE_MB / 1024 + 2) as f64;
+    let sys_hdd = drive_is_hdd(&sys_drive) == Some(true);
+    let how = format!(
+        " O certo com {ram:.0} GB de RAM: fixa em {} GB no SSD (inicial e máximo {FIXED_PAGEFILE_MB} MB).",
+        FIXED_PAGEFILE_MB / 1024
+    );
+    let mut detail = match (&state, status) {
+        (Pagefile::None, _) => "Desligada: quando a RAM enche, o jogo fecha (erro 1455 ou 0xC0000409).".to_owned(),
+        (_, _) if !hdd.is_empty() => format!(
+            "Está num HD ({}): quando a RAM enche, o Windows joga o excesso nela, e no HD isso trava o jogo por segundos.",
+            hdd.join(", ")
+        ),
+        (Pagefile::Managed, Status::Warn) => "No automático: depois de reiniciar o Windows ela começa pequena e só cresce quando a RAM já \
+             acabou; o jogo pode parar de carregar texturas (tudo cinza ou massinha) ou fechar."
+            .to_owned(),
+        (Pagefile::Managed, _) => "No automático: o Windows aumenta quando o jogo precisa.".to_owned(),
+        (Pagefile::Custom(mb), Status::Ok) => format!("Fixa, até {} GB.", mb / 1024),
+        (Pagefile::Custom(mb), _) => format!(
+            "Fixa e pequena: até {} GB (limite total ~{} GB). O jogo e a preparação dos shaders podem fechar quando acaba (erro 1455 ou 0xC0000409).",
+            mb / 1024,
+            (ram_mb + mb) / 1024
+        ),
+    };
+    if status != Status::Ok && fix == PagefileFix::Fixed {
+        detail.push_str(&how);
+        if sys_hdd {
+            detail.push_str(&format!(" O {sys_drive} é um HD: mude à mão para um SSD (Sistema > Sobre > Configurações avançadas > Desempenho > Avançado > Memória virtual)."));
+        } else if !fixed_room {
+            detail.push_str(&format!(" Falta espaço no {sys_drive}: tem {room:.0} GB livres, precisa de uns {} GB.", FIXED_PAGEFILE_MB / 1024 + 2));
+        }
+    }
+    let check = Check::new("pagefile", title, status, detail);
+    match fix {
+        PagefileFix::Fixed if !sys_hdd && fixed_room => check.fix("Deixar fixa em 28 GB no SSD", true, true),
+        PagefileFix::Managed => check.fix("Deixar no automático", true, true),
+        _ => {
+            // Upstream: system managed with little room to grow.
+            if state == Pagefile::Managed && status == Status::Ok && room > 0.0 && room < 20.0 {
                 Check::new(
                     "pagefile",
                     title,
                     Status::Warn,
-                    format!(
-                        "System managed, but only {free:.1} GB free on {drive} — Windows needs ~20 GB free to grow the pagefile or the game can crash with os error 1455."
-                    ),
+                    format!("No automático, mas só {room:.1} GB livres no {sys_drive}: o Windows precisa de uns 20 GB para aumentar a paginação, senão o jogo fecha (erro 1455)."),
                 )
             } else {
-                Check::new("pagefile", title, Status::Ok, "System managed: Windows grows it when the game needs more memory.")
+                check
             }
         }
-        Some(Pagefile::Custom(mb)) if mb >= wanted_mb => {
-            Check::new("pagefile", title, Status::Ok, format!("Custom, up to {} GB.", mb / 1024))
-        }
-        Some(Pagefile::Custom(mb)) => Check::new(
-            "pagefile",
-            title,
-            Status::Bad,
-            format!(
-                "Custom and small (up to {} GB; commit limit ~{} GB). The game and shader compiler can crash with os error 1455 / 0xC0000409 when commit runs out.",
-                mb / 1024,
-                (ram_mb + mb) / 1024
-            ),
-        )
-        .fix("Set to System Managed", true, true),
-        Some(Pagefile::None) => Check::new("pagefile", title, Status::Bad, "Turned off. The game needs one: crashes with os error 1455 are likely.")
-            .fix("Set to System Managed", true, true),
-        None => Check::new("pagefile", title, Status::Info, "Could not be read."),
     }
+}
+
+/// Sherex AMD 1.17: the pagefile check alone, for the launcher's notice at its start.
+pub fn pagefile_check() -> Check {
+    check_pagefile(&facts())
 }
 
 fn check_gpu(facts: &Facts) -> Check {
@@ -692,10 +783,21 @@ pub fn apply(id: &str, config: &Config, root: &Path) -> Result<String> {
     match id {
         "pagefile" => {
             let drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
+            let ram_gb = facts().ram_gb;
+            let small = ram_gb > 0.0 && ram_gb < SMALL_RAM_GB;
+            // Sherex AMD 1.17: fixed on the system drive with little RAM (`check_pagefile`).
+            let (value, done) = if small {
+                (
+                    format!("{drive}\\pagefile.sys {FIXED_PAGEFILE_MB} {FIXED_PAGEFILE_MB}"),
+                    format!("Paginação fixa em {} GB no {drive}. Reinicie o Windows para valer.", FIXED_PAGEFILE_MB / 1024),
+                )
+            } else {
+                (format!("{drive}\\pagefile.sys 0 0"), "Paginação no automático. Reinicie o Windows para valer.".to_owned())
+            };
             elevated_powershell(&format!(
-                "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management' -Name PagingFiles -Type MultiString -Value '{drive}\\pagefile.sys 0 0'"
+                "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management' -Name PagingFiles -Type MultiString -Value '{value}'"
             ))?;
-            Ok("Pagefile set to System Managed. Restart Windows to apply it.".into())
+            Ok(done)
         }
         "hags" => {
             elevated_powershell(
@@ -752,6 +854,21 @@ mod tests {
         assert_eq!(recommended_preset(10.0), Some(("series-s", "default")));
         assert_eq!(recommended_preset(12.0), None);
         assert_eq!(recommended_preset(0.0), None);
+    }
+
+    #[test]
+    fn a_pc_with_little_ram_gets_a_fixed_pagefile_on_the_ssd() {
+        let ram16 = 15 * 1024 + 400;
+        let ram32 = 32 * 1024;
+        assert_eq!(pagefile_verdict(&Pagefile::Managed, ram16, false), (Status::Warn, PagefileFix::Fixed));
+        assert_eq!(pagefile_verdict(&Pagefile::Managed, ram32, false), (Status::Ok, PagefileFix::None));
+        assert_eq!(pagefile_verdict(&Pagefile::Custom(28672), ram16, false), (Status::Ok, PagefileFix::None));
+        assert_eq!(pagefile_verdict(&Pagefile::Custom(16384), ram16, false), (Status::Bad, PagefileFix::Fixed));
+        assert_eq!(pagefile_verdict(&Pagefile::Custom(16384), ram32, false), (Status::Ok, PagefileFix::None));
+        assert_eq!(pagefile_verdict(&Pagefile::Custom(8192), ram32, false), (Status::Bad, PagefileFix::Managed));
+        assert_eq!(pagefile_verdict(&Pagefile::Custom(28672), ram16, true), (Status::Warn, PagefileFix::Fixed));
+        assert_eq!(pagefile_verdict(&Pagefile::None, ram16, false), (Status::Bad, PagefileFix::Fixed));
+        assert_eq!(pagefile_verdict(&Pagefile::None, ram32, false), (Status::Bad, PagefileFix::Managed));
     }
 
     #[test]

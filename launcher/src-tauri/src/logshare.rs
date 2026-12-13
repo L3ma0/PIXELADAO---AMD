@@ -119,7 +119,7 @@ fn ends(text: &str, head: usize, tail: usize) -> String {
     format!("{}\n[... {} MB do meio do log omitidos ...]\n{}", &text[..a], (b - a) >> 20, &text[b..])
 }
 
-fn zip(log: &str, name: &str, text: &str) -> Result<Vec<u8>> {
+fn zip(log: &str, name: &str, text: &str, pipelines: Option<&[u8]>) -> Result<Vec<u8>> {
     use zip::write::SimpleFileOptions;
     let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
     let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
@@ -127,15 +127,25 @@ fn zip(log: &str, name: &str, text: &str) -> Result<Vec<u8>> {
     writer.write_all(text.as_bytes())?;
     writer.start_file("sessao.log", options)?;
     writer.write_all(log.as_bytes())?;
+    // Sherex AMD 1.17: the game's pipelines this game added to the list (`pipeshare`).
+    if let Some(bytes) = pipelines {
+        writer.start_file("pipelines-novos.bin", options)?;
+        writer.write_all(bytes)?;
+    }
     Ok(writer.finish()?.into_inner())
 }
 
 /// The session's log and a text beside it (`name`: its summary, or a crash report), zipped under
 /// `MAX_ZIP` (the middle of a long log left out).
 pub(crate) fn package(log: &str, name: &str, text: &str) -> Result<Vec<u8>> {
+    package_with(log, name, text, None)
+}
+
+/// As [`package`], with the game's new pipelines (`pipeshare`) beside the log where they fit.
+fn package_with(log: &str, name: &str, text: &str, pipelines: Option<&[u8]>) -> Result<Vec<u8>> {
     let mut keep = 64usize << 20;
     loop {
-        let bytes = zip(&ends(log, keep / 8, keep - keep / 8), name, text)?;
+        let bytes = zip(&ends(log, keep / 8, keep - keep / 8), name, text, pipelines)?;
         if bytes.len() <= MAX_ZIP || keep < (1 << 20) {
             return Ok(bytes);
         }
@@ -172,13 +182,15 @@ pub(crate) fn summary(base: &Path, ended: &Ended) -> String {
 }
 
 /// Sends the session log at `path` in the background, when sharing is on and there is a webhook.
-pub fn share(base: PathBuf, share_logs: bool, path: PathBuf, what: String, outcome: String, failed: bool) {
+/// Sherex AMD 1.17: with `pipelines` (the cache's list of the game's pipelines, after a game), what
+/// the game added to it goes too (`pipeshare`).
+pub fn share(base: PathBuf, share_logs: bool, path: PathBuf, what: String, outcome: String, failed: bool, pipelines: Option<PathBuf>) {
     if !share_logs {
         return;
     }
     thread::spawn(move || {
         let ended = Ended { what: &what, outcome: &outcome, failed };
-        let result = send(&base, &path, &ended);
+        let result = send(&base, &path, &ended, pipelines.as_deref());
         if let Err(error) = result {
             let _ = OpenOptions::new()
                 .append(true)
@@ -188,11 +200,15 @@ pub fn share(base: PathBuf, share_logs: bool, path: PathBuf, what: String, outco
     });
 }
 
-fn send(base: &Path, path: &Path, ended: &Ended) -> Result<()> {
+fn send(base: &Path, path: &Path, ended: &Ended, pipelines: Option<&Path>) -> Result<()> {
     let Some(url) = webhook(base) else { return Ok(()) };
     let log = anonymize(&String::from_utf8_lossy(&fs::read(path).context("Reading the session log")?));
-    let summary = summary(base, ended);
-    let zip = package(&log, "resumo.txt", &summary)?;
+    let delta = pipelines.and_then(|list| crate::pipeshare::delta(base, list));
+    let mut summary = summary(base, ended);
+    if let Some(d) = &delta {
+        summary.push_str(&format!("\npipelines novos: {} ({} KB)", d.records, d.bytes.len() >> 10));
+    }
+    let zip = package_with(&log, "resumo.txt", &summary, delta.as_ref().map(|d| d.bytes.as_slice()))?;
     let name = path.file_stem().and_then(|s| s.to_str()).unwrap_or("sessao").to_owned() + ".zip";
     let mut content = summary.clone();
     if content.chars().count() > 1900 {
@@ -229,6 +245,9 @@ fn send(base: &Path, path: &Path, ended: &Ended) -> Result<()> {
         .send()
         .context("Sending the log")?;
     ensure!(response.status().is_success(), "Discord answered HTTP {}", response.status());
+    if let Some(d) = delta {
+        crate::pipeshare::sent(base, d.upto);
+    }
     Ok(())
 }
 

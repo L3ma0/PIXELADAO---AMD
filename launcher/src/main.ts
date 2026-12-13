@@ -54,6 +54,7 @@ import type {
   Definition,
   Hardware,
   LastCrash,
+  LafySettings,
   LaunchOptions,
   LiveTelemetry,
   LogFilter,
@@ -180,6 +181,17 @@ let tokensOpen = false
 let colorSaveTimer: number | undefined
 let copyFeedbackTimer: number | undefined
 let bindingsState: Bindings | undefined
+// Sherex AMD 1.17: the Lafy Music page (launcher `lafy.rs`).
+let lafyState: LafySettings | undefined
+let lafyLoading = false
+let lafyError: string | undefined
+let lafyNote = ''
+// The page saves itself as it changes (every other setting does): a link pasted and then Play used to
+// stay on the screen only, behind a Salvar button (12/12, the user's YouTube playlist).
+let lafySaveTimer: number | undefined
+let lafyDirty = false
+let lafyEdits = 0
+let lafySaving: Promise<void> = Promise.resolve()
 let bindingsPath = ''
 let bindingsExists = false
 let bindingsLoading = false
@@ -1247,20 +1259,22 @@ function updateQuickGraphics(): void {
 }
 
 /* Sherex AMD: graphics presets (Ultra / Alto / Médio / Baixo), from the launcher's `presets`. */
-type PresetTier = 'ultra' | 'alto' | 'medio' | 'baixo'
+type PresetTier = 'maximo' | 'ultra' | 'alto' | 'medio' | 'baixo' | 'minimo'
 let graphicsPresets: { recommended: PresetTier; presets: [PresetTier, [string, string][]][] } | null = null
 const RT_KEYS = new Set(['rt_directional_shadows', 'rt_local_shadows', 'rt_lod_light_shadows', 'rt_dynamic_shadows', 'bvh_quality'])
 
 function presetName(tier: PresetTier): string {
-  return { ultra: 'Ultra', alto: t('High', 'Alto'), medio: t('Medium', 'Médio'), baixo: t('Low', 'Baixo') }[tier]
+  return { maximo: t('Max', 'Máximo'), ultra: 'Ultra', alto: t('High', 'Alto'), medio: t('Medium', 'Médio'), baixo: t('Low', 'Baixo'), minimo: t('Minimum', 'Mínimo') }[tier]
 }
 
 function presetHint(tier: PresetTier): string {
   return {
-    ultra: t('16 GB cards and up', 'Placas de 16 GB ou mais'),
-    alto: t('10-12 GB cards', 'Placas de 10 a 12 GB'),
+    maximo: t('Top cards: RX 6800 XT-6950 XT, RX 7900, RX 9070 (sharper picture)', 'Placas de topo: RX 6800 XT a 6950 XT, RX 7900, RX 9070 (imagem mais nítida)'),
+    ultra: t('16 GB cards (RX 6800, RX 7800 XT)', 'Placas de 16 GB (RX 6800, RX 7800 XT)'),
+    alto: t('10-12 GB cards, RX 7600 XT, RX 9060 XT', 'Placas de 10 a 12 GB, RX 7600 XT, RX 9060 XT'),
     medio: t('8 GB cards (tested on an RX 6600)', 'Placas de 8 GB (testado na RX 6600)'),
-    baixo: t('Older cards or under 8 GB', 'Placas antigas ou com menos de 8 GB'),
+    baixo: t('Older cards or 6 GB', 'Placas antigas ou de 6 GB'),
+    minimo: t('4 GB cards (RX 6500 XT): coarse textures, no stalls', 'Placas de 4 GB (RX 6500 XT): textura simples, sem engasgar'),
   }[tier]
 }
 
@@ -1835,6 +1849,219 @@ function mouseButtonToToken(button: number): string | null {
   }
 }
 
+/** Sherex AMD 1.17: files of the package an update by an older launcher left out (the kerosene and
+ *  lafy folders): offer to install this version again, which now brings them. */
+async function checkPackageMissing(): Promise<void> {
+  let missing: string[] = []
+  try {
+    missing = await invoke<string[]>('package_missing')
+  } catch {
+    return
+  }
+  if (!missing.length || notice) return
+  const folders = [...new Set(missing.map(p => p.split(/[\\/]/)[0].toLowerCase()))].join(' e ')
+  setNotice(
+    `A atualização anterior pelo launcher não trouxe ${missing.length} arquivo(s) da pasta ${folders} (o menu Kerosene e o Lafy Music precisam deles). Clique em "Completar instalação" para baixar de novo esta versão (v${boot?.appVersion ?? ''}) e pôr o que falta; as configurações e o save ficam.`,
+    true,
+    [{ label: 'Completar instalação', action: 'repair-package', primary: true }],
+  )
+}
+
+/** Sherex AMD 1.17: the paging file on a PC with little RAM (fixed 28 GB on the SSD), once a start
+ *  of the launcher, until the player says "Agora não" for that same problem. */
+const PAGEFILE_LATER_KEY = 'sherex.pagefileLater'
+let pagefileNoticeKey = ''
+async function checkPagefile(): Promise<void> {
+  let check: SetupCheck
+  try {
+    check = await invoke<SetupCheck>('pagefile_check')
+  } catch {
+    return
+  }
+  if (check.status !== 'bad' && check.status !== 'warn') return
+  pagefileNoticeKey = `${check.status}|${check.fix ?? ''}|${check.detail.slice(0, 40)}`
+  if (localStorage.getItem(PAGEFILE_LATER_KEY) === pagefileNoticeKey || notice) return
+  const actions: NoticeAction[] = []
+  if (check.fix) actions.push({ label: check.fix, action: 'pagefile-fix', primary: true })
+  actions.push({ label: 'Agora não', action: 'pagefile-later' })
+  setNotice(
+    `${check.title}: ${check.detail}${check.fix ? ' O botão pede permissão de administrador e vale depois de reiniciar o PC.' : ''}`,
+    check.status === 'bad',
+    actions,
+  )
+}
+
+/** Sherex AMD 1.17: reads the Lafy Music radio's settings beside vodka.exe. */
+async function refreshLafy(): Promise<void> {
+  lafyLoading = true
+  lafyError = undefined
+  try {
+    lafyState = await invoke<LafySettings>('lafy_load', { larpExe: config.paths.larpExe })
+  } catch (error) {
+    lafyError = String(error)
+  } finally {
+    lafyLoading = false
+  }
+  if (tab === 'Settings' && settingsTab === 'music') drawSettingsTabContent()
+}
+
+/** Sherex AMD 1.17: what the Lafy Music page's fields say now. */
+function lafyFromForm(): LafySettings | undefined {
+  if (!lafyState) return undefined
+  const value = (id: string): string => el<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(id)?.value ?? ''
+  const checked = (id: string): boolean => el<HTMLInputElement>(id)?.checked ?? false
+  return {
+    ...lafyState,
+    musicDir: value('lafy-music-dir').trim(),
+    links: value('lafy-links'),
+    start: value('lafy-start'),
+    spotify: checked('lafy-spotify'),
+    spotifyLaunch: checked('lafy-spotify-launch'),
+    youtubeAutoDownload: checked('lafy-yt-download'),
+  }
+}
+
+/** Sherex AMD 1.17: the page's fields changed: keep them and save them (at once, or after typing stops). */
+function lafyEdited(now: boolean): void {
+  if (!el('lafy-links')) return
+  const form = lafyFromForm()
+  if (!form) return
+  lafyState = form
+  lafyDirty = true
+  lafyEdits += 1
+  if (lafySaveTimer !== undefined) window.clearTimeout(lafySaveTimer)
+  lafySaveTimer = window.setTimeout(() => void saveLafy(), now ? 0 : 800)
+}
+
+/** Sherex AMD 1.17: writes what the page holds to the Lafy's files, if it changed (also before Play). */
+function saveLafy(): Promise<void> {
+  if (lafySaveTimer !== undefined) {
+    window.clearTimeout(lafySaveTimer)
+    lafySaveTimer = undefined
+  }
+  if (!lafyDirty || !lafyState) return lafySaving
+  lafyDirty = false
+  const wanted = lafyState
+  const edits = lafyEdits
+  lafySaving = lafySaving.then(async () => {
+    try {
+      const saved = await invoke<LafySettings>('lafy_save', { larpExe: config.paths.larpExe, settings: wanted })
+      if (edits === lafyEdits) {
+        lafyState = saved
+        // The launcher cleans playlist links as it saves (`lafy.rs` `clean_link`): show the clean one.
+        const box = el<HTMLTextAreaElement>('lafy-links')
+        if (box && document.activeElement !== box && box.value.trim() !== saved.links.trim()) box.value = saved.links
+      }
+      lafyNote = 'Salvo. Os links do YouTube valem na hora, até com o jogo aberto; o resto vale na próxima abertura.'
+    } catch (error) {
+      lafyNote = 'Não salvou: ' + String(error)
+    }
+    const note = el('lafy-note')
+    if (note) note.textContent = lafyNote
+  })
+  return lafySaving
+}
+
+/** Sherex AMD 1.17: the "Começar tocando" choices (the named YouTube links among them). */
+function lafyStartOptions(s: LafySettings): string {
+  const starts: [string, string][] = [
+    ['', 'A última que tocou'],
+    ['Local Music', 'Músicas da pasta'],
+    ['Spotify', 'Spotify'],
+    ...lafyNamedLinks(s.links).map(n => [n, 'YouTube: ' + n] as [string, string]),
+  ]
+  if (s.start && !starts.some(([v]) => v === s.start)) starts.push([s.start, s.start])
+  return starts.map(([v, label]) => `<option value="${esc(v)}"${v === s.start ? ' selected' : ''}>${esc(label)}</option>`).join('')
+}
+
+/** Sherex AMD 1.17: the YouTube links that have a name (`Name=link`), for the start source list. */
+function lafyNamedLinks(links: string): string[] {
+  return links
+    .split(/\r?\n/)
+    .map(l => l.trim())
+    .filter(l => l && !l.startsWith('#') && l.includes('=') && !/^https?:/i.test(l))
+    .map(l => l.slice(0, l.indexOf('=')).trim())
+    .filter(Boolean)
+}
+
+function renderLafySwitch(id: string, label: string, desc: string, on: boolean): string {
+  return `
+    <div class="setting-row">
+      <div class="setting-info">
+        <div class="setting-label-row"><label class="setting-label" for="${id}">${esc(label)}</label></div>
+        <p class="setting-desc">${esc(desc)}</p>
+      </div>
+      <div class="setting-control-cell">
+        <label class="switch"><input type="checkbox" id="${id}"${on ? ' checked' : ''}><span class="switch-track"></span></label>
+      </div>
+    </div>`
+}
+
+/** Sherex AMD 1.17: the Lafy Music page: the option, the songs' folder, the YouTube links, the source the
+ *  radio starts on and the Spotify / YouTube switches. */
+function renderLafyTab(): string {
+  const toggle = renderFieldByKey('lafyMusic')
+  if (lafyLoading && !lafyState) return `<div class="flat-rows">${toggle}</div><p class="setting-desc">Lendo as configurações do Lafy Music…</p>`
+  if (lafyError) {
+    return `<div class="flat-rows">${toggle}</div>
+      <p class="setting-desc">Não deu para ler as configurações do Lafy Music: ${esc(lafyError)}</p>
+      <button type="button" class="btn sm" data-action="lafy-reload">${icons.refresh}<span>Tentar de novo</span></button>`
+  }
+  const s = lafyState
+  if (!s) return `<div class="flat-rows">${toggle}</div>`
+  if (!s.available && !s.installed) {
+    return `<div class="flat-rows">${toggle}</div>
+      <p class="setting-desc">Esta versão não traz o Lafy Music (falta a pasta <code>lafy</code> ao lado do vodka.exe).</p>`
+  }
+  return `
+    <div class="flat-rows">${toggle}</div>
+    <div class="adv-section">
+      <h3 class="adv-section-title">O que a rádio toca</h3>
+      <div class="flat-rows">
+        <div class="setting-row is-path-row">
+          <div class="setting-path-head">
+            <div class="setting-info">
+              <div class="setting-label-row"><label class="setting-label" for="lafy-music-dir">Pasta das músicas</label></div>
+              <p class="setting-desc">Qualquer pasta do PC, com as subpastas: MP3, FLAC, WAV, OGG, M4A, AAC, WMA. Vazia = a pasta music do Lafy (${esc(s.defaultMusicDir)}). Músicas novas entram com o jogo aberto.</p>
+            </div>
+          </div>
+          <div class="path-input-group">
+            <input class="input" id="lafy-music-dir" spellcheck="false" value="${esc(s.musicDir)}" placeholder="${esc(s.defaultMusicDir)}">
+            <button type="button" class="btn sm" data-action="lafy-browse">${icons.folder}<span>Escolher</span></button>
+          </div>
+        </div>
+        <div class="setting-row is-path-row">
+          <div class="setting-path-head">
+            <div class="setting-info">
+              <div class="setting-label-row"><label class="setting-label" for="lafy-links">Links do YouTube</label></div>
+              <p class="setting-desc">Um por linha: playlist, álbum ou vídeo (YouTube Music também). Para dar um nome: Nome=link. Cada link vira uma fonte da rádio (troque no rádio com X ou Page Down). Vale até com o jogo aberto.</p>
+            </div>
+          </div>
+          <textarea class="input" id="lafy-links" rows="5" spellcheck="false" style="width:100%;resize:vertical;font-family:inherit" placeholder="Rock=https://music.youtube.com/playlist?list=...">${esc(s.links)}</textarea>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-label-row"><label class="setting-label" for="lafy-start">Começar tocando</label></div>
+            <p class="setting-desc">A fonte com que a rádio Lafy Music começa. Links sem nome não aparecem aqui (dê um nome com Nome=link).</p>
+          </div>
+          <div class="setting-control-cell">
+            <div class="select-wrap">
+              <select class="select-native" id="lafy-start">
+                ${lafyStartOptions(s)}
+              </select>
+              <span class="select-chevron">${icons.chevron}</span>
+            </div>
+          </div>
+        </div>
+        ${renderLafySwitch('lafy-spotify', 'Fonte Spotify', 'Desligado: a rádio não usa o Spotify (só a pasta e os links), e nunca precisa dele aberto.', s.spotify)}
+        ${renderLafySwitch('lafy-spotify-launch', 'Abrir o Spotify sozinho', 'Abre o app do Spotify quando você escolhe a fonte Spotify e ele está fechado.', s.spotifyLaunch)}
+        ${renderLafySwitch('lafy-yt-download', 'YouTube: baixar as ferramentas sozinho', 'No primeiro uso do YouTube, o Lafy baixa o yt-dlp, o deno e o ffmpeg (~150 MB) das páginas oficiais deles no GitHub, na versão mais nova. Desligado: coloque você mesmo yt-dlp.exe, deno.exe e ffmpeg.exe na pasta tools do Lafy.', s.youtubeAutoDownload)}
+      </div>
+      <p class="setting-desc" style="margin-top:12px" id="lafy-note">${esc(lafyNote || 'Salva sozinho a cada mudança (e antes do Play).')}</p>
+      <p class="setting-desc" style="margin-top:10px">Lafy Music de augustodevforkadagta6, baseado no GTA 6 Custom Radio Station de kunaiss e no GTA6-FM de mastersword64; roda no VISE de letilav0. As configurações ficam em ${esc(s.dataDir)}.</p>
+    </div>`
+}
+
 async function refreshBindings(notify = false): Promise<void> {
   bindingsLoading = true
   bindingsError = undefined
@@ -2055,7 +2282,20 @@ function renderKeybindsTab(): string {
     })
     .join('')
 
-  return `
+  // Sherex AMD 1.17: these keys only count with "Teclado e mouse no jogo" on (LARP_MNK=1); players
+  // changed them with it off and saw nothing change in the game.
+  const mnkOff = !config.launch.keyboardMouse
+    ? `<div class="setting-row" style="border:1px solid var(--warn, #d9a441);border-radius:8px;padding:10px 12px;margin-bottom:12px">
+        <div class="setting-info">
+          <div class="setting-label-row"><span class="setting-label">"Teclado e mouse no jogo" está desligado</span></div>
+          <p class="setting-desc">Estas teclas só valem no jogo com ele ligado. Ligado, o controle (Xbox/XInput) pode só funcionar no F10: se você joga no controle, deixe desligado.</p>
+        </div>
+        <div class="setting-control-cell">
+          <button type="button" class="btn sm primary" data-action="kb-mnk-on">Ligar teclado e mouse</button>
+        </div>
+      </div>`
+    : ''
+  return `${mnkOff}
     <div class="kb-toolbar">
       <div class="kb-toolbar-meta">
         <span class="kb-toolbar-path" title="${esc(bindingsPath)}">${esc(bindingsPath || 'bindings.ini')}${bindingsExists ? '' : ' (will be created on edit)'}</span>
@@ -2074,7 +2314,7 @@ function renderKeybindsTab(): string {
     </div>
 
     <div class="adv-section">
-      <h3 class="adv-section-title">DualSense Controller</h3>
+      <h3 class="adv-section-title">Controle de PlayStation (DualShock 4 / DualSense)</h3>
       <div class="flat-rows">${dualsenseFields.map(renderFieldByKey).join('')}</div>
     </div>
 
@@ -2282,6 +2522,13 @@ function drawSettingsTabContent(): void {
       void refreshBindings()
     }
     host.innerHTML = renderKeybindsTab()
+    return
+  }
+
+  if (settingsTab === 'music') {
+    if (!lafyState && !lafyLoading && !lafyError) void refreshLafy()
+    host.innerHTML = renderLafyTab()
+    updateChrome()
     return
   }
 
@@ -2648,10 +2895,24 @@ function formatPlainLog(line: StoredLogLine): string {
   return `[${line.timestamp}] [${line.source}] ${line.text}\n`
 }
 
+/** Sherex AMD 1.17: the level of a game line. The engine writes every log line (INFO, WARN, ERROR)
+ *  to stderr, so the stream said "ERR" for all of them and players took the frame-time notes
+ *  ("hitch: frame interval exceeded threshold") for errors. A stderr line without a level (a
+ *  panic, a crash report) is still an error. */
+function logLevel(line: StoredLogLine): 'error' | 'warn' | 'info' | '' {
+  if (line.source !== 'stderr') return ''
+  const level = /\b(ERROR|WARN|INFO|DEBUG|TRACE)\b/.exec(line.text.slice(0, 60))?.[1]
+  if (level === 'WARN') return 'warn'
+  if (level === 'INFO' || level === 'DEBUG' || level === 'TRACE') return 'info'
+  return 'error'
+}
+
 function createLogRowElement(line: StoredLogLine): HTMLDivElement {
   const row = document.createElement('div')
   row.className = 'log-row'
   row.dataset.source = line.source
+  const level = logLevel(line)
+  if (level) row.dataset.level = level
 
   const time = document.createElement('span')
   time.className = 'log-time'
@@ -2659,7 +2920,8 @@ function createLogRowElement(line: StoredLogLine): HTMLDivElement {
 
   const src = document.createElement('span')
   src.className = 'log-src'
-  src.textContent = line.source === 'stdout' ? 'OUT' : line.source === 'stderr' ? 'ERR' : 'SYS'
+  src.textContent =
+    line.source === 'stdout' ? 'OUT' : level === 'warn' ? t('WARN', 'AVISO') : level === 'info' ? 'INFO' : line.source === 'stderr' ? t('ERR', 'ERRO') : 'SYS'
 
   const msg = document.createElement('span')
   msg.className = 'log-msg'
@@ -3329,6 +3591,7 @@ async function launchProcess(kind: ProcessKind): Promise<void> {
   try {
     await flushSettingWrites()
     await Promise.all([configQueue, settingsQueue])
+    if (kind === 'play') await saveLafy()
     // Sherex AMD: the language the launcher shows is the one the menu over the game (F10) speaks.
     await invoke<void>('start_process', { config, kind, changes: {}, lang })
   } catch (error) {
@@ -4016,6 +4279,24 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'dismiss-notice':
       setNotice()
       break
+    case 'kb-mnk-on':
+      setLaunchOptionValue('keyboardMouse', true)
+      drawSettingsTabContent()
+      break
+    case 'repair-package':
+      setNotice()
+      await installUpdate(boot?.appVersion)
+      break
+    case 'pagefile-fix': {
+      setNotice()
+      const ok = await applySetupFix('pagefile')
+      setNotice(setupResults['pagefile'] ?? '', !ok)
+      break
+    }
+    case 'pagefile-later':
+      if (pagefileNoticeKey) localStorage.setItem(PAGEFILE_LATER_KEY, pagefileNoticeKey)
+      setNotice()
+      break
     case 'notice-open-setup':
       selectTab('Setup')
       break
@@ -4103,6 +4384,19 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       capturingBind = null
       await refreshBindings(true)
       break
+    case 'lafy-reload':
+      await refreshLafy()
+      break
+    case 'lafy-browse': {
+      const current = el<HTMLInputElement>('lafy-music-dir')?.value.trim() || lafyState?.defaultMusicDir || ''
+      const chosen = await open({ title: 'Pasta das músicas do Lafy Music', directory: true, multiple: false, defaultPath: current || undefined })
+      if (typeof chosen === 'string' && chosen) {
+        const input = el<HTMLInputElement>('lafy-music-dir')
+        if (input) input.value = chosen
+        lafyEdited(true)
+      }
+      break
+    }
     case 'reset-tab':
       await resetActiveSettingsTab()
       break
@@ -4263,7 +4557,7 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       break
     case 'apply-preset': {
       const tier = triggerBtn?.dataset.tier
-      if (tier === 'ultra' || tier === 'alto' || tier === 'medio' || tier === 'baixo') applyPreset(tier)
+      if (tier === 'maximo' || tier === 'ultra' || tier === 'alto' || tier === 'medio' || tier === 'baixo' || tier === 'minimo') applyPreset(tier)
       break
     }
     case 'open-clean':
@@ -5076,6 +5370,14 @@ function wireEvents(): void {
 
   app.addEventListener('change', event => {
     const target = event.target as HTMLInputElement | HTMLSelectElement
+    if (target.id.startsWith('lafy-')) {
+      lafyEdited(true)
+      if (target.id === 'lafy-links' && lafyState) {
+        const select = el<HTMLSelectElement>('lafy-start')
+        if (select) select.innerHTML = lafyStartOptions(lafyState)
+      }
+      return
+    }
     if (target.id === 'clean-keep-saves') {
       cleanKeepSaves = (target as HTMLInputElement).checked
       cleanArmed = false
@@ -5125,6 +5427,10 @@ function wireEvents(): void {
   app.addEventListener('input', event => {
     const target = event.target as HTMLInputElement
 
+    if (target.id === 'lafy-links' || target.id === 'lafy-music-dir') {
+      lafyEdited(false)
+      return
+    }
     if (target.id === 'setting-search') {
       if (!search.trim()) untestedOpen = !!el<HTMLDetailsElement>('advanced-disclosure')?.open
       search = target.value
@@ -5507,8 +5813,8 @@ function mountShell(): void {
                   </label>
                   <label class="rail-auto" title="${esc(
                     t(
-                      "After each session, sends its log and a summary of the PC (card, memory, Windows) to the Sherex developer, to fix crashes and tune each card. Your Windows user and PC names are taken out.",
-                      'Depois de cada sessão, envia o log e um resumo do PC (placa, memória, Windows) ao desenvolvedor do Sherex, para corrigir crashes e ajustar cada placa. O seu nome de usuário e o nome do PC são removidos.',
+                      "After each session, sends its log and a summary of the PC (card, memory, Windows) to the Sherex developer, to fix crashes and tune each card. Your Windows user and PC names are taken out. After a game, also the game's pipelines it used for the first time (a list of what to compile, nothing about you): merged into the next list, so everyone's shader preparation makes more before the game.",
+                      'Depois de cada sessão, envia o log e um resumo do PC (placa, memória, Windows) ao desenvolvedor do Sherex, para corrigir crashes e ajustar cada placa. O seu nome de usuário e o nome do PC são removidos. Depois de uma partida, vão também os pipelines do jogo que apareceram pela primeira vez (uma lista do que compilar, nada sobre você): eles entram na próxima lista, e a preparação dos shaders de todo mundo passa a deixar mais coisa pronta antes do jogo.',
                     ),
                   )}">
                     <input type="checkbox" id="rail-share-logs" />
@@ -5668,6 +5974,7 @@ async function main(): Promise<void> {
   void refreshReady()
   void refreshSettings()
   void refreshBindings()
+  void checkPackageMissing().then(() => checkPagefile())
   if (config.paths.larpExe) {
     void refreshRuntimes(false)
   }

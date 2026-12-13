@@ -292,6 +292,23 @@ export const launchFields: LaunchFieldMeta[] = [
     ],
   },
   {
+    key: 'psPad',
+    label: 'Controle de PlayStation (DualShock 4 / DualSense)',
+    description: 'Como o controle de PS4 ou PS5 entra no jogo. Automático: o jogo lê o controle direto e, se o Steam ou o DS4Windows também estiver transformando ele em controle de Xbox, evita a tecla repetida. Direto: só o controle de verdade (use se, com o Steam ou o DS4Windows aberto, os botões ou os gatilhos falham, repetem ou não respondem, como no exercício). Pelo Steam ou DS4Windows: o jogo não lê o controle direto e usa só o de Xbox que eles criam (precisa de um deles aberto; sem gatilhos adaptativos, luz e vibração do PS5). Vale na próxima vez que o jogo abrir.',
+    control: 'select',
+    choices: [
+      ['auto', 'Automático'],
+      ['direct', 'Direto (só o controle)'],
+      ['remapper', 'Pelo Steam ou DS4Windows'],
+    ],
+  },
+  {
+    key: 'lafyMusic',
+    label: 'Lafy Music (rádio no carro)',
+    description: 'Liga a rádio Lafy Music no carro: toca a sua pasta de músicas, links do YouTube ou o Spotify, com capa e volume na tela. No carro, segure a seta para a esquerda e escolha Lafy Music (F8 liga e desliga). Roda no VISE, que usa o mesmo arquivo do Kerosene; com os dois ligados, o Kerosene passa a ser carregado pelo próprio motor. Créditos: Lafy Music de augustodevforkadagta6, baseado no GTA 6 Custom Radio Station de kunaiss e no GTA6-FM de mastersword64; VISE de letilav0 (MIT). Vale na próxima vez que o jogo abrir.',
+    control: 'toggle',
+  },
+  {
     key: 'kerosene',
     label: 'Kerosene (menu de mods)',
     description: 'Liga o Kerosene 0.10.1-alpha (MIT, ACDevkit), um menu de mods para o modo história, que vem junto com o Sherex AMD. No jogo: controle RB + seta para a esquerda, ou F4 no teclado. Só funciona offline. Desligado, o launcher tira da pasta do jogo só o que ele mesmo pôs; um Kerosene instalado à mão fica. Vale na próxima vez que o jogo abrir.',
@@ -300,8 +317,30 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'vramSaver',
     label: 'Economia de VRAM (alias pool)',
-    description: 'Faz os alvos de desenho do jogo dividirem mais memória da placa (512 MB em vez de ~1,3 GB). Em placas com menos de 10 GB isso já vem ligado sozinho, porque a VRAM não cabe de outro jeito. Nas placas maiores, só ligue se a VRAM estiver estourando: pode trazer de volta alguns brilhos coloridos em vidros, carros e na beira da água quando a tela muda. Vale na próxima vez que o jogo abrir.',
+    description: 'Faz os alvos de desenho do jogo dividirem mais memória da placa (512 MB em vez de ~1,3 GB). Em placas com menos de 10 GB isso já vem ligado sozinho, porque a VRAM não cabe de outro jeito. Nas placas de 10 a 11 GB, só ligue se a VRAM estiver estourando: pode trazer de volta brilhos coloridos e blocos quadrados em vidros, carros, água e no menu de pausa quando a tela muda. Em placas de 12 GB ou mais ela não vale (a placa tem espaço, e ligada ela causava esses brilhos numa RX 9070). Vale na próxima vez que o jogo abrir.',
     control: 'toggle',
+  },
+  {
+    key: 'vramHold',
+    label: 'Segurar a VRAM (cutscenes)',
+    description: 'Ajuda a placa a não passar do limite de memória, principalmente nas cutscenes, onde o jogo carrega personagens e cenário em detalhe máximo com a cidade ainda carregada. Nas cutscenes: quando a placa chega perto do limite, as texturas distantes da cidade afinam na hora para abrir espaço (a cutscene em si nunca é segurada, senão o jogo pula a cena). Precisa de "Teclado e mouse" ligado para o motor saber quando é cutscene. Ligado (qualquer modo menos Desligado), no jogo também: se a placa ficar acima do limite, o streaming das texturas desce até a metade, para sobrar espaço e o Windows conseguir devolver para a placa o que ele jogou na RAM (a "memória compartilhada"); sobe de novo quando sobra espaço. Automático: só nas cutscenes (abre espaço), em placas de 8 GB ou menos. Cutscenes + segurar no jogo: fora das cutscenes, quando a placa passa do limite, o jogo só carrega algo novo depois de jogar fora o que está longe (textura menos nítida por alguns segundos; pode atrapalhar missões). Bloqueio total no jogo: além disso, fora das cutscenes o streaming nunca passa do "Stream Budget" (mais textura massinha). Quando o jogo para esperando a área carregar, ele sempre solta, para nunca travar. Vale na próxima vez que o jogo abrir.',
+    control: 'select',
+    choices: [
+      ['auto', 'Automático'],
+      ['off', 'Desligado'],
+      ['scenes', 'Só nas cutscenes (abre espaço)'],
+      ['game', 'Cutscenes + segurar no jogo'],
+      ['total', 'Bloqueio total no jogo'],
+    ],
+  },
+  {
+    key: 'vramHoldMb',
+    label: 'Limite da VRAM para segurar',
+    description: 'A partir de quanto da placa o "Segurar a VRAM" age (abre espaço nas cutscenes e, se escolhido, segura no jogo). Vazio: perto do limite que o Windows dá ao jogo (numa placa de 8 GB, uns 6.900 MB; nas cutscenes ele já age 512 MB antes). Um valor menor age mais cedo: menos risco de estourar, mais textura menos nítida. Um valor maior que o do Windows não adianta: no limite do Windows ele sempre age. Mínimo 1024. Não faz nada com "Segurar a VRAM" desligado. Vale na próxima vez que o jogo abrir.',
+    control: 'integer',
+    min: 1024,
+    placeholder: 'Automático',
+    unit: 'MB',
   },
   {
     key: 'waterFix',
@@ -343,6 +382,7 @@ export const settingsTabs: { id: SettingsTab; label: string }[] = [
   { id: 'upscaling', label: 'Upscaling & Frame Gen' },
   { id: 'keybinds', label: 'Keybinds' },
   { id: 'game', label: 'Game & Paths' },
+  { id: 'music', label: 'Lafy Music' },
   { id: 'advanced', label: 'Advanced' },
 ]
 
@@ -461,6 +501,8 @@ export const graphicsTabFields: string[] = [
   'vsync',
   'antiLag',
   'vramSaver',
+  'vramHold',
+  'vramHoldMb',
   'waterFix',
   'rtOff',
   'frame_rate',
@@ -470,7 +512,7 @@ export const graphicsTabFields: string[] = [
 ]
 
 /** DualSense options shown on the Controls page (Sherex AMD: with the controller/keyboard switch first). */
-export const dualsenseFields: string[] = ['keyboardMouse', 'prompts', 'dsTriggers', 'dsTriggerStrength', 'dsLightbar', 'dsHaptics']
+export const dualsenseFields: string[] = ['keyboardMouse', 'prompts', 'psPad', 'dsTriggers', 'dsTriggerStrength', 'dsLightbar', 'dsHaptics']
 
 /** Post-processing & screen effect toggles shown under Graphics.
  *  Sherex AMD: the others (depth of field, vignettes, dark edges, heat haze) depend on VODKA's own

@@ -174,8 +174,12 @@ pub(crate) fn unmake_reset_views(keys: &std::collections::HashSet<u64>) -> u32 {
 /// [`SHADER_HEAPS`] as of its last change, for [`shader_slot`]: every
 /// recording thread asks at every descriptor the title writes, and a lock's
 /// count, even one only read, is a line of memory they pass between them. A
-/// list is published whole and stays for the run (a reader may be in it):
-/// one for each heap made or dropped, a few a run. A reader in an older
+/// list is published whole (a reader may be in it): one for each heap made or
+/// dropped. A replaced list is not freed at once: it waits in
+/// [`SHADER_HEAPS_RETIRED`] until [`SHADER_HEAPS_GRACE`] newer lists were
+/// published (a lookup lasts a few instructions), so a title that makes and
+/// drops heaps often (menus, the map, a frame reset) no longer leaks one list
+/// per change (a player's fix, 12/12, `leak-shader-heaps.diff`). A reader in an older
 /// list may find a heap dropped since, where the lock had the drop wait for
 /// it: only for a descriptor the title writes into a heap it is releasing,
 /// whose callers used the heap past the lock as well.
@@ -186,13 +190,35 @@ static SHADER_HEAPS_READ: std::sync::atomic::AtomicPtr<Vec<(u64, u64, usize)>> =
 fn shader_heaps_change(f: impl FnOnce(&mut Vec<(u64, u64, usize)>)) {
     let mut heaps = SHADER_HEAPS.write().unwrap_or_else(|e| e.into_inner());
     f(&mut heaps);
-    let read = Box::leak(Box::new(heaps.clone()));
-    SHADER_HEAPS_READ.store(read, std::sync::atomic::Ordering::Release);
+    let read = Box::into_raw(Box::new(heaps.clone()));
+    let old = SHADER_HEAPS_READ.swap(read, std::sync::atomic::Ordering::AcqRel);
+    if !old.is_null() {
+        // Sherex AMD: the list replaced is freed after a grace of newer ones,
+        // not leaked (it was `Box::leak`, one list per heap made or dropped).
+        let mut retired = SHADER_HEAPS_RETIRED.lock().unwrap_or_else(|e| e.into_inner());
+        retired.push_back(old as usize);
+        while retired.len() > SHADER_HEAPS_GRACE {
+            if let Some(stale) = retired.pop_front() {
+                // SAFETY: made by `Box::into_raw` above, replaced
+                // `SHADER_HEAPS_GRACE` publications ago, so no reader of it
+                // is still inside its lookup.
+                drop(unsafe { Box::from_raw(stale as *mut Vec<(u64, u64, usize)>) });
+            }
+        }
+    }
 }
+
+/// Lists [`shader_heaps_change`] replaced and has not freed yet (addresses).
+static SHADER_HEAPS_RETIRED: std::sync::Mutex<std::collections::VecDeque<usize>> =
+    std::sync::Mutex::new(std::collections::VecDeque::new());
+/// How many newer lists are published before a replaced one is freed (the player's fix had
+/// 64; 1,024 keeps a reader descheduled in its lookup safe through a burst of heap changes,
+/// for a few tens of KB).
+const SHADER_HEAPS_GRACE: usize = 1024;
 
 /// The shader-visible heap holding `handle`, and the descriptor's index.
 fn shader_slot<'a>(handle: u64) -> Option<(&'a Heap, u32)> {
-    // SAFETY: null, or a list published for the run.
+    // SAFETY: null, or a list published and not yet freed ([`SHADER_HEAPS_GRACE`]).
     let heaps = unsafe { SHADER_HEAPS_READ.load(std::sync::atomic::Ordering::Acquire).as_ref() }?;
     let &(_, _, at) = heaps
         .iter()

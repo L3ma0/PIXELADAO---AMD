@@ -64,23 +64,36 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_TILE_HEAPS",
     // (VODKA 0.6.0)
     // (VODKA 0.6.1: the texture streaming switches, `crate::perf_flags`)
+    // Profile storage is independent of pipeline descriptions. The actual
+    // post-processing settings are hashed separately in identity_now.
+    "LARP_DATA_DIR",
     "LARP_UPLOAD_ARENA_SHARED",
     "LARP_UPLOAD_ARENA_AHEAD",
     "LARP_HEAP_GROW_ONE",
     "LARP_UPLOAD_HEAP_RETAIN",
+    "LARP_HOST_RAM_FLOOR_MB",
     "LARP_ASYNC_RESIDENT",
     "LARP_MIPS_READ_POOL",
     "LARP_TEXTURE_ALLOC_INFO_CACHE",
     "LARP_TEXHEAP_FAST_SEARCH",
     "LARP_THIN_PRIORITY",
     "LARP_THIN_CORES",
+    "LARP_THIN_THREADS",
+    "LARP_THIN_EARLY_PRIORITY",
+    "LARP_THIN_LARGEST_FIRST",
+    "LARP_THIN_TRACE_MS",
+    "LARP_PSO_BIND_TRACE_US",
+    "LARP_PSO_PREBIND",
     "LARP_BG_ECORES",
     "LARP_PIPELINE_BANNER",
     "LARP_IN_WORLD_PIPELINE_WORKERS",
     "LARP_HITCH_MS",
     "LARP_RR_PREWARM_SR",
+    "LARP_RR_FRESH_FRAMES",
     "LARP_PRELOAD",
     "LARP_KEEP_GRAPHICS_PIPELINES",
+    "LARP_DRIVER_CACHE_TRIM", "LARP_KEEP_MIN_FREE_MB",
+    "LARP_TILES_AFTER_COPIES", "LARP_COMPILER_GUARD",
     "LARP_KEEP_DRAWN_PIPELINES",
     "LARP_KEEP_WORLD_LOAD",
     "LARP_KEPT_MIPS_MB",
@@ -106,6 +119,7 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_VSYNC",
     "LARP_NO_TEARING",
     "LARP_PERF_OVERLAY",
+    "LARP_PANEL_SCALE",
     "LARP_OVERLAY_THEME",
     "LARP_DLSS_PRESET",
     "LARP_XESS_FG",
@@ -160,6 +174,7 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_DS_TOUCHPAD",
     "LARP_DS_SDL",
     // Store entitlements, the DirectStorage cap and queue/thread layout.
+    "LARP_OWNED",
     "LARP_HEAP_DIRECT",
     "LARP_OBJECT_DIRECT",
     "LARP_BARRIER_MERGE",
@@ -177,6 +192,19 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_CARD_HEAP_MB",
     // Sherex AMD (VIctory 8 GB): the disk readers and the store kept in RAM (no pipeline description follows)
     "LARP_DSTORAGE_WORKERS",
+    // Sherex AMD 1.17: the disk readers' priority and its A/B in one session.
+    "LARP_DSTORAGE_PRIORITY",
+    "LARP_AB_DSTORAGE_PRIORITY",
+    "LARP_AB_MINUTES",
+    // Sherex AMD 1.17: the card budget's headroom under the system's, the shrinking stream budget.
+    "LARP_CARD_HEADROOM_MB",
+    "LARP_STREAM_SHRINK",
+    "LARP_POOL_LIMIT",
+    "LARP_POOL_LIMIT_MB",
+    "LARP_POOL_LIMIT_MARGIN_MB",
+    "LARP_POOL_LIMIT_SCENE_MB",
+    "LARP_DETAIL_GOVERNOR",
+    "LARP_PRELOAD_NO_DEPTH",
     "LARP_DSTORAGE_RAM_MB",
     // Sherex AMD (VIctory 8 GB): the card's memory reserved and the shared memory's guard (no pipeline description follows)
     "LARP_VRAM_RESERVE_PCT",
@@ -187,6 +215,9 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_ARENA_KEEP",
     "LARP_PHASE_ORDER",
     "LARP_DSTORAGE_STATS",
+    // (VODKA 0.7.0)
+    "LARP_INFLATE_CACHE_MB",
+    "LARP_INFLATE_STATS",
 ];
 /// Nor do those with these prefixes.
 const RUNTIME_ONLY_PREFIXES: [&str; 4] = ["LARP_PRELOAD_", "LARP_LOG_", "LARP_DS_", "LARP_FRAME_WARP"];
@@ -564,7 +595,9 @@ fn identity_now(dir: &Path) -> Option<[u8; IDENTITY]> {
             return None;
         }
     };
-    let _ = crate::host::host();
+    // Key the same active shadow variant as the pipeline workers. Without a
+    // selected adapter there is no reliable replacement identity to reuse.
+    crate::host::host()?;
     let parts = Parts {
         dir: dir.as_os_str().as_encoded_bytes().to_vec(),
         exe,
@@ -596,6 +629,7 @@ fn translation_settings_for(float_bits: u32) -> [u8; 32] {
     hash.update(&[u8::from(larp_shader::emit::host_uses_wave32())]);
     hash.update(&larp_shader::emit::host_max_wave().to_le_bytes());
     hash.update(&float_bits.to_le_bytes());
+    crate::shader_cache::hash_amd_settings(&mut hash);
     hash.update(&[u8::from(larp_shader::emit::host_nvidia())]);
     hash.update(&larp_shader::emit::shader_opt().to_le_bytes());
     hash.update(&(larp_shader::SWITCHES.len() as u64).to_le_bytes());
@@ -771,11 +805,15 @@ mod tests {
             decode(&bytes, &changed.identity())
         };
         for key in [
-            "LARP_NO_TEARING", "LARP_PERF_OVERLAY", "LARP_OVERLAY_THEME", "LARP_DLSS_PRESET",
+            "LARP_NO_TEARING", "LARP_PERF_OVERLAY", "LARP_PANEL_SCALE", "LARP_OVERLAY_THEME", "LARP_DLSS_PRESET",
             "LARP_XESS_FG", "Larp_Input_Script", "LARP_PROMPTS", "LARP_MNK_BINDINGS", "LARP_DS_TRIGGERS",
             "LARP_DS_TRIGGER_STRENGTH", "LARP_DS_TRIGGER_RUMBLE", "LARP_DS_HAPTICS", "LARP_DS_LIGHTBAR",
             "LARP_DS_TOUCHPAD", "LARP_DS_SDL", "LARP_OWNED", "LARP_DSTORAGE_CACHE_GB", "LARP_SUBRENDER_WORKERS",
-            "LARP_ASYNC_COMPUTE",
+            "LARP_ASYNC_COMPUTE", "LARP_HOST_RAM_FLOOR_MB",
+            "LARP_DATA_DIR", "LARP_TILES_AFTER_COPIES", "LARP_COMPILER_GUARD",
+            "LARP_THIN_THREADS", "LARP_THIN_EARLY_PRIORITY", "LARP_THIN_LARGEST_FIRST", "LARP_THIN_TRACE_MS",
+            "LARP_DRIVER_CACHE_TRIM", "LARP_KEEP_MIN_FREE_MB", "LARP_INFLATE_CACHE_MB", "LARP_INFLATE_STATS", "LARP_ARENA_KEEP",
+            "LARP_RR_FRESH_FRAMES", "LARP_PSO_BIND_TRACE_US", "LARP_PSO_PREBIND",
         ] {
             let entries = with(key).unwrap_or_else(|| panic!("{key} invalidated the manifest"));
             assert_eq!(entries.get(&name(1)), Some(&name(2)));
@@ -783,7 +821,7 @@ mod tests {
         for key in [
             // Sherex AMD: every `LARP_DS_` key is runtime-only (`RUNTIME_ONLY_PREFIXES`), an unknown one too, and
             // so is `LARP_MIP_BIAS` (1.10.28: prepared pipelines stay valid in the game).
-            "LARP_INPUT_SCRIPT_2", "LARP_SHADER_REPLACE", "LARP_DLSS_INT8", "LARP_RT", "VKD3D_CONFIG",
+            "LARP_INPUT_SCRIPT_2", "LARP_SHADER_REPLACE", "LARP_DLSS_INT8", "LARP_RT", "LARP_AMD_GLASS_PREPASS", "VKD3D_CONFIG",
         ] {
             assert!(with(key).is_none(), "{key} must stay in the identity");
         }

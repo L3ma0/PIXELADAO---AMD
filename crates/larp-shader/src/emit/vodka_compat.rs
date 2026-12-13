@@ -67,3 +67,25 @@ pub fn with_postfx_strips<R>(_strips: Strips, f: impl FnOnce() -> R) -> R {
 pub fn postfx_strips_for(_container: &[u8], _asked: Strips) -> Strips {
     Strips::default()
 }
+
+/// Sherex AMD (VODKA 0.7.0): VODKA's name for [`host_amd`], which its Radeon code calls.
+pub fn host_is_amd() -> bool {
+    host_amd()
+}
+
+/// Sherex AMD (VODKA 0.7.0): VODKA's translator keys its "kills go on" policy by Radeon generation;
+/// the larp AMD translator here has none, so nothing goes into the keys.
+pub fn kills_go_on_key() -> Option<String> {
+    None
+}
+
+/// Sherex AMD (VODKA 0.7.0): an RX 6000 (Navi 21-24) by its PCI device id, the rule the larp AMD channel's
+/// RX 6000 fix went by here (`set_host_rdna2`).
+pub fn rdna2_device(device: u32) -> bool {
+    matches!(device, 0x73a0..=0x73ff | 0x7420..=0x743f)
+}
+
+/// Sherex AMD (VODKA 0.7.0): the coherent views of this translator (`lower`).
+pub fn coherent_views_enabled() -> bool {
+    super::lower::coherent_views_on()
+}

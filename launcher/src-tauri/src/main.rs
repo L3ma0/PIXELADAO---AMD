@@ -6,7 +6,9 @@ mod compat;
 mod config;
 mod crashreport;
 mod hardware;
+mod lafy;
 mod logshare;
+mod pipeshare;
 mod pcsetup;
 mod presets;
 mod process;
@@ -119,6 +121,33 @@ fn load_settings(state: State<'_, Launcher>, data_dir: PathBuf) -> Reply<Values>
 fn save_settings(state: State<'_, Launcher>, data_dir: PathBuf, changes: Values) -> Reply<Values> {
     let _lock = state.settings_io.lock().unwrap();
     reply(config::data_dir(&data_dir).and_then(|dir| settings::save(&dir, &changes)))
+}
+
+/// Sherex AMD 1.17: the Lafy Music radio's settings beside vodka.exe (`lafy`).
+#[tauri::command]
+fn lafy_load(larp_exe: PathBuf) -> Reply<lafy::LafySettings> {
+    reply(process::runtime_dir(&larp_exe).and_then(|root| lafy::load(&root)))
+}
+
+/// Sherex AMD 1.17: the paging file check alone, for a notice at the launcher's start on a PC with
+/// little RAM (`pcsetup::pagefile_check`).
+#[tauri::command]
+async fn pagefile_check() -> pcsetup::Check {
+    tauri::async_runtime::spawn_blocking(pcsetup::pagefile_check).await.unwrap_or_else(|_| pcsetup::Check::unknown_pagefile())
+}
+
+/// Sherex AMD 1.17: the package files an update by an older launcher left out (`kerosene\`,
+/// `lafy\`); the page offers to install this version again to bring them.
+#[tauri::command]
+fn package_missing() -> Vec<String> {
+    updater::missing_package_files()
+}
+
+/// Sherex AMD 1.17: writes the Lafy Music radio's settings; what is there afterwards.
+#[tauri::command]
+fn lafy_save(state: State<'_, Launcher>, larp_exe: PathBuf, settings: lafy::LafySettings) -> Reply<lafy::LafySettings> {
+    let _lock = state.settings_io.lock().unwrap();
+    reply(process::runtime_dir(&larp_exe).and_then(|root| lafy::save(&root, &settings)))
 }
 
 #[tauri::command]
@@ -482,8 +511,78 @@ fn select_in_explorer(command: &mut std::process::Command, file: &Path) {
 #[used]
 static BUILD_ID: &str = concat!("VODKA-BUILD-ID:", env!("VODKA_BUILD_ID"), ";");
 
+/// Sherex AMD 1.17: the argument the updater gives the launcher it restarts, which then waits
+/// for the old one to close instead of giving way to it.
+pub const AFTER_UPDATE: &str = "--after-update";
+
+/// Sherex AMD 1.17: one launcher at a time. Two windows each kept their own copy of the settings
+/// and saved all of it at every change, so the one changed last undid the other's ("the settings
+/// don't stay"). A second launcher waits a moment (an old one may be closing after an update),
+/// then brings the open one forward and closes. The lock lives as long as the process.
+#[cfg(windows)]
+fn another_launcher_open() -> bool {
+    use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, WAIT_ABANDONED, WAIT_OBJECT_0};
+    use windows::Win32::System::Threading::{CreateMutexW, WaitForSingleObject};
+    use windows::core::w;
+    let after_update = std::env::args().any(|a| a == AFTER_UPDATE);
+    unsafe {
+        let Ok(lock) = CreateMutexW(None, true, w!("Local\\SherexAMDLauncher")) else {
+            return false;
+        };
+        if GetLastError() != ERROR_ALREADY_EXISTS {
+            return false;
+        }
+        let wait = if after_update { 20_000 } else { 3_000 };
+        let got = WaitForSingleObject(lock, wait);
+        if got == WAIT_OBJECT_0 || got == WAIT_ABANDONED {
+            return false;
+        }
+    }
+    bring_launcher_forward();
+    true
+}
+
+#[cfg(not(windows))]
+fn another_launcher_open() -> bool {
+    false
+}
+
+/// Sherex AMD 1.17: the open launcher's window (its title starts with the product's name) to the front.
+#[cfg(windows)]
+fn bring_launcher_forward() {
+    use windows::Win32::Foundation::{HWND, LPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, SW_RESTORE, SetForegroundWindow, ShowWindow,
+    };
+    use windows::core::BOOL;
+    unsafe extern "system" fn each(hwnd: HWND, _: LPARAM) -> BOOL {
+        unsafe {
+            let mut buf = [0u16; 128];
+            let n = GetWindowTextW(hwnd, &mut buf).max(0) as usize;
+            let title = String::from_utf16_lossy(&buf[..n]);
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(hwnd, Some(&mut pid));
+            if IsWindowVisible(hwnd).as_bool()
+                && pid != std::process::id()
+                && (title.starts_with("Sherex AMD") || title.starts_with("Sherex RDNA"))
+            {
+                let _ = ShowWindow(hwnd, SW_RESTORE);
+                let _ = SetForegroundWindow(hwnd);
+                return BOOL(0);
+            }
+            BOOL(1)
+        }
+    }
+    unsafe {
+        let _ = EnumWindows(Some(each), LPARAM(0));
+    }
+}
+
 fn main() {
     std::hint::black_box(BUILD_ID);
+    if another_launcher_open() {
+        return;
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
@@ -537,6 +636,8 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             bootstrap,
+            package_missing,
+            pagefile_check,
             hardware_info,
             check_path,
             save_config,
@@ -568,6 +669,8 @@ fn main() {
             graphics_presets,
             desktop_shortcut,
             set_desktop_shortcut,
+            lafy_load,
+            lafy_save,
         ])
         .run(tauri::generate_context!())
         .expect("LARP Launcher failed to start");

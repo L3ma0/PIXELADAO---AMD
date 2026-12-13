@@ -1140,6 +1140,16 @@ pub fn prepare_shaders(
         return Ok(());
     }
 
+    // Sherex AMD 1.17: the package's list of pipelines (`LARP_PIPELINE_SEED`), merged into the
+    // cache's before anything reads it; the shaders it names come from the game files below.
+    if pipelines && let Some(seed) = std::env::var_os("LARP_PIPELINE_SEED").map(PathBuf::from).filter(|p| p.is_file()) {
+        match larp_gpu::pipeline::seed_pipeline_list(&seed) {
+            Ok((added, of)) => println!("pipelines    {added} of the {of} in the package's list added to this PC's ({})", seed.display()),
+            Err(e) => println!("pipelines    the package's list was not read ({}): {e}", seed.display()),
+        }
+        let _ = std::io::stdout().flush();
+    }
+
     let logical = std::thread::available_parallelism().map_or(4, |n| n.get());
     let threads = worker_threads(jobs, logical, pipelines, larp_gpu::pipeline::compile_slots);
     let done = AtomicUsize::new(0);
@@ -1157,6 +1167,9 @@ pub fn prepare_shaders(
                 // `LARP_PREPARE_DUMP=<folder>` each one taken is written there as
                 // `<hash>.dxbc`, so a later run reads only them (that folder as the path).
                 let tag = blake3::hash(bytes).to_hex()[..16].to_owned();
+                if pipelines {
+                    larp_gpu::pipeline::offer_listed_shader(&tag, bytes);
+                }
                 if let Ok(only) = std::env::var("LARP_PREPARE_ONLY")
                     && !only.split(',').any(|h| h.trim().eq_ignore_ascii_case(&tag))
                 {
@@ -1237,6 +1250,13 @@ pub fn prepare_shaders(
         let _ = std::io::stdout().flush();
     }
 
+    if pipelines {
+        match larp_gpu::pipeline::save_offered_shaders() {
+            Ok(0) => {}
+            Ok(n) => println!("pipelines    {n} shaders the list names kept from the game files"),
+            Err(e) => println!("pipelines    the shaders the list names were not kept: {e}"),
+        }
+    }
     let (hits, misses) = larp_hle::modules::d3d12x::shader_cache_stats();
     println!(
         "prepared     {}/{total} shaders ({hits} cached, {misses} newly translated, {} pipelines, {} skipped)",

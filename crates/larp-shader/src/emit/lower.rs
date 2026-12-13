@@ -2393,6 +2393,13 @@ mod sherex_heap_nonuniform_tests {
 /// not, and pays for globally coherent UAVs for nothing). The variable is
 /// read once; the host is asked at each call (it is told when the device
 /// is made).
+// sherex-key-skip: begin
+/// Sherex AMD (VODKA 0.7.0): for `vodka_compat::coherent_views_enabled`.
+pub(crate) fn coherent_views_on() -> bool {
+    coherent_views_enabled()
+}
+// sherex-key-skip: end
+
 fn coherent_views_enabled() -> bool {
     static ASKED: std::sync::OnceLock<Option<bool>> = std::sync::OnceLock::new();
     let asked = *ASKED.get_or_init(|| match std::env::var("LARP_COHERENT_VIEWS").as_deref().map(str::trim) {
@@ -11027,6 +11034,12 @@ impl<'a> Lower<'a> {
                 let a = f(self, 0)?;
                 let one = self.s.m.f32(1.0f32.to_bits());
                 let r = self.s.m.bin(c, Bin::SDiv, one, a);
+// sherex-key-skip: begin
+                // Sherex AMD 1.17 (`LARP_FAST_RCP`): the hardware reciprocal, as the console ran it.
+                if crate::emit::fast_rcp() {
+                    self.s.m.reciprocal_form(r);
+                }
+// sherex-key-skip: end
                 float(self, r)
             }
             "v_rsq_f32" | "v_sqrt_f32" | "v_log_f32" | "v_exp_f32" | "v_fract_f32"

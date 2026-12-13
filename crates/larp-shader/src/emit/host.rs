@@ -12,6 +12,30 @@ use super::HostShader;
 use super::container::SigElement;
 use crate::dxbc::{Container, FourCC};
 
+// sherex-key-skip: begin
+/// Borrowed inputs to one D3D12 creation call. The GPU layer can protect
+/// this call without wrapping Rust code in SEH (VODKA 0.7.0's compiler guard;
+/// Sherex AMD: outside the translation key, no translation changes).
+pub enum PipelineDesc<'a> {
+    Compute(&'a ID3D12Device, &'a D3D12_COMPUTE_PIPELINE_STATE_DESC),
+    Graphics(&'a ID3D12Device, &'a D3D12_GRAPHICS_PIPELINE_STATE_DESC),
+    Stream(&'a ID3D12Device2, &'a D3D12_PIPELINE_STATE_STREAM_DESC),
+}
+
+/// # Safety
+/// All pointers in the descriptor must be valid for the D3D12 call.
+pub unsafe fn create_pipeline(desc: PipelineDesc<'_>) -> windows::core::Result<ID3D12PipelineState> {
+    // SAFETY: the caller keeps the referenced data alive.
+    unsafe {
+        match desc {
+            PipelineDesc::Compute(device, d) => device.CreateComputePipelineState(d),
+            PipelineDesc::Graphics(device, d) => device.CreateGraphicsPipelineState(d),
+            PipelineDesc::Stream(device, d) => device.CreatePipelineState(d),
+        }
+    }
+}
+// sherex-key-skip: end
+
 /// A host device for the checks. One is shared by every thread of a batch
 /// (`larp` `translate`): `ID3D12Device` is `Send` and `Sync` in the
 /// `windows` crate and D3D12 devices are free-threaded, pipeline and root

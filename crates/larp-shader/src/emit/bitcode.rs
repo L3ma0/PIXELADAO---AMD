@@ -143,6 +143,12 @@ pub(crate) enum Bin {
     And = 10,
     Or = 11,
     Xor = 12,
+// sherex-key-skip: begin
+    /// Sherex AMD 1.17 (`LARP_FAST_RCP`, [`crate::emit::fast_rcp`]): a float division written with
+    /// LLVM's `arcp` fast-math flag alone (`FMF_ARCP`), so the host compiles `1.0 / x` to its
+    /// reciprocal instruction: the console's `v_rcp_f32` (an RDNA2 Series S; the same as an RDNA2 card's).
+    FDivRcp = 0x104,
+// sherex-key-skip: end
 }
 
 /// `atomicrmw` operations.
@@ -572,6 +578,17 @@ impl Module {
         let ty = self.type_of(a);
         self.push(block, ty, Op::Bin(op, a, b))
     }
+// sherex-key-skip: begin
+    /// Sherex AMD 1.17: the float division `v` made ([`Bin::SDiv`]) written as the host's
+    /// reciprocal form ([`Bin::FDivRcp`]); anything else is left as it is.
+    pub(crate) fn reciprocal_form(&mut self, v: V) {
+        if let V::Inst(i) = v
+            && let Some(Inst { op: Op::Bin(op @ Bin::SDiv, _, _), .. }) = self.insts.get_mut(i as usize)
+        {
+            *op = Bin::FDivRcp;
+        }
+    }
+// sherex-key-skip: end
     pub fn cast(&mut self, block: usize, op: Cast, v: V, to: Ty) -> V {
         self.push(block, to, Op::Cast(op, v))
     }
@@ -1409,6 +1426,11 @@ impl Module {
                     u64::from(inst_id - a)
                 };
                 match &inst.op {
+// sherex-key-skip: begin
+                    // LLVM 3.7's FUNC_CODE_INST_BINOP: [op, op, opcode, flags]; for a float operation the
+                    // flags are its fast-math ones, AllowReciprocal = 1 << 4.
+                    Op::Bin(Bin::FDivRcp, a, b) => w.record(2, &[rel(*a), rel(*b), Bin::SDiv as u64, 1 << 4]),
+// sherex-key-skip: end
                     Op::Bin(op, a, b) => w.record(2, &[rel(*a), rel(*b), *op as u64]),
                     Op::Cast(op, v) => w.record(3, &[rel(*v), u64::from(inst.ty.0), *op as u64]),
                     Op::Cmp(p, a, b) => w.record(28, &[rel(*a), rel(*b), u64::from(*p)]),
@@ -1743,6 +1765,36 @@ mod tests {
         assert!(bytes.starts_with(b"BC\xC0\xDE"));
     }
 }
+
+// sherex-key-skip: begin
+#[cfg(test)]
+mod reciprocal_form_tests {
+    use super::*;
+
+    /// Sherex AMD 1.17 (`LARP_FAST_RCP`): `1.0 / x` in the reciprocal form is a float division
+    /// with the `arcp` flag alone, and nothing else changes form.
+    #[test]
+    fn a_float_division_takes_the_reciprocal_form_and_writes() {
+        let mut m = Module::default();
+        let f32t = m.float();
+        let void = m.void();
+        let main_ty = m.func_ty(void, vec![]);
+        m.function("main", main_ty, None, true);
+        let b0 = m.new_block();
+        let (one, x) = (m.f32(1.0f32.to_bits()), m.f32(3.0f32.to_bits()));
+        let d = m.bin(b0, Bin::SDiv, one, x);
+        let a = m.bin(b0, Bin::Add, one, x);
+        m.reciprocal_form(d);
+        m.reciprocal_form(a);
+        let (V::Inst(di), V::Inst(ai)) = (d, a) else { unreachable!() };
+        assert!(matches!(m.insts[di as usize].op, Op::Bin(Bin::FDivRcp, ..)));
+        assert!(matches!(m.insts[ai as usize].op, Op::Bin(Bin::Add, ..)), "only a division takes it");
+        assert_eq!(m.type_of(d), f32t);
+        m.terminate(b0, Term::Ret);
+        let _ = m.write();
+    }
+}
+// sherex-key-skip: end
 
 #[cfg(test)]
 mod edge_block_tests {

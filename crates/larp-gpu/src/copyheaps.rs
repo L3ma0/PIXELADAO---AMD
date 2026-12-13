@@ -24,6 +24,7 @@
 //! Lock order: [`FILLING`] is taken with no lock of `crate::shadow`'s held,
 //! and under it only the host device is called, to make a heap.
 
+use std::collections::BTreeMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
 
@@ -74,6 +75,54 @@ fn packed(size: u64) -> bool {
 struct Filling {
     heap: ID3D12Heap,
     cutter: Cutter,
+    /// Sherex AMD 1.17: its number, for [`LIVE`].
+    id: u64,
+}
+
+/// Sherex AMD 1.17: copies alive in each heap by its number (the heap being filled is there from its
+/// first copy); a heap with none left and not being filled is gone. With the copies' bytes alive, so a
+/// line says what the heaps hold against what lives in them (`report`).
+static LIVE: Mutex<BTreeMap<u64, u32>> = Mutex::new(BTreeMap::new());
+static LIVE_BYTES: AtomicU64 = AtomicU64::new(0);
+static FILLING_ID: AtomicU64 = AtomicU64::new(u64::MAX);
+
+/// Sherex AMD 1.17: a copy's place in a heap, held by its shadow (`crate::shadow`): its drop counts the
+/// copy gone.
+pub(crate) struct Placed {
+    heap: u64,
+    size: u64,
+}
+
+impl Drop for Placed {
+    fn drop(&mut self) {
+        LIVE_BYTES.fetch_sub(self.size, Relaxed);
+        let mut live = LIVE.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(n) = live.get_mut(&self.heap) {
+            *n = n.saturating_sub(1);
+            if *n == 0 && FILLING_ID.load(Relaxed) != self.heap {
+                live.remove(&self.heap);
+            }
+        }
+    }
+}
+
+/// Sherex AMD 1.17: the heaps alive, the bytes they hold, the copies' bytes alive in them and the
+/// heaps holding a single copy, for the log.
+pub(crate) fn report() {
+    if HEAPS.load(Relaxed) == 0 {
+        return;
+    }
+    let live = LIVE.lock().unwrap_or_else(|e| e.into_inner());
+    let heaps = live.len() as u64;
+    let one = live.values().filter(|&&n| n == 1).count();
+    drop(live);
+    tracing::info!(
+        heaps,
+        heaps_mb = (heaps * SLAB) >> 20,
+        copies_mb = LIVE_BYTES.load(Relaxed) >> 20,
+        heaps_with_one_copy = one,
+        "buffer-object copies (Sherex AMD): the heaps they are packed in against the copies alive in them"
+    );
 }
 
 static FILLING: Mutex<Option<Filling>> = Mutex::new(None);
@@ -112,12 +161,12 @@ fn make_heap() -> Option<ID3D12Heap> {
 
 /// A place for a copy of `size` bytes: a heap and the offset in it. A new
 /// heap where the one being filled has no room.
-fn place(size: u64) -> Option<(ID3D12Heap, u64)> {
+fn place(size: u64) -> Option<(ID3D12Heap, u64, u64)> {
     let mut filling = FILLING.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(f) = filling.as_mut()
         && let Some(offset) = f.cutter.cut(size)
     {
-        return Some((f.heap.clone(), offset));
+        return Some((f.heap.clone(), offset, f.id));
     }
     let heap = make_heap()?;
     if HEAPS.fetch_add(1, Relaxed) == 0 {
@@ -130,24 +179,43 @@ fn place(size: u64) -> Option<(ID3D12Heap, u64)> {
     }
     let mut cutter = Cutter::default();
     let offset = cutter.cut(size)?;
-    *filling = Some(Filling { heap: heap.clone(), cutter });
-    Some((heap, offset))
+    let id = HEAPS.load(Relaxed);
+    let before = FILLING_ID.swap(id, Relaxed);
+    {
+        // The heap filled before goes from the count once it has no copy left.
+        let mut live = LIVE.lock().unwrap_or_else(|e| e.into_inner());
+        if live.get(&before) == Some(&0) {
+            live.remove(&before);
+        }
+        live.insert(id, 0);
+    }
+    *filling = Some(Filling { heap: heap.clone(), cutter, id });
+    Some((heap, offset, id))
 }
 
 /// The buffer of a copy of `size` bytes, placed by `make` in a heap shared
 /// with other copies at the offset given, where copies are packed
 /// ([`crate::cardmem::pack_copies`]) and it is small enough. `None` where it
 /// is not packed: the caller makes it committed.
-pub(crate) fn buffer(size: u64, make: impl FnOnce(&ID3D12Heap, u64) -> Option<ID3D12Resource>) -> Option<ID3D12Resource> {
+pub(crate) fn buffer(size: u64, make: impl FnOnce(&ID3D12Heap, u64) -> Option<ID3D12Resource>) -> Option<(ID3D12Resource, Placed)> {
     if !packed(size) || !crate::cardmem::pack_copies() {
         return None;
     }
-    let placed = place(size).and_then(|(heap, offset)| make(&heap, offset).filter(|buffer| hold(buffer, &heap)));
+    let placed = place(size).and_then(|(heap, offset, id)| make(&heap, offset).filter(|buffer| hold(buffer, &heap)).map(|b| (b, id)));
     match placed {
-        Some(_) => PLACED.fetch_add(1, Relaxed),
-        None => REFUSED.fetch_add(1, Relaxed),
-    };
-    placed
+        Some((buffer, id)) => {
+            PLACED.fetch_add(1, Relaxed);
+            LIVE_BYTES.fetch_add(size, Relaxed);
+            if let Some(n) = LIVE.lock().unwrap_or_else(|e| e.into_inner()).get_mut(&id) {
+                *n += 1;
+            }
+            Some((buffer, Placed { heap: id, size }))
+        }
+        None => {
+            REFUSED.fetch_add(1, Relaxed);
+            None
+        }
+    }
 }
 
 /// Copies placed, heaps made and places refused, since the start.

@@ -112,7 +112,14 @@ const MANIFEST: &str = "sherex-files.txt";
 /// Sherex AMD: folders that hold the package's files and nothing else: there a file the new
 /// release does not list is an old version's, and goes. (D3D12, fsr and xess are left alone:
 /// the Runtimes page and players put files there.)
-const OWNED_DIRS: [&str; 2] = [SHADER_DIR, "licencas"];
+const OWNED_DIRS: [&str; 3] = [SHADER_DIR, "licencas", crate::process::NVIDIA_SHADERS];
+/// Sherex AMD 1.17: package folders the updater up to 1.16.28 did not extract (it knew only the
+/// shaders, D3D12, fsr, xess and licencas): whoever updated through the launcher got the 1.16.28
+/// package without `kerosene\`, so the Kerosene option had nothing to put beside vodka.exe and
+/// the mod menu never came. [`missing_package_files`] finds what is missing of them.
+/// Sherex AMD 1.17: and `pipeline-list` (the game's pipelines as runs of ours listed them, which the
+/// shader preparation makes on a first start: `process::PIPELINE_SEED`).
+const LATE_DIRS: [&str; 3] = ["kerosene", "lafy", "pipeline-list"];
 
 /// Sherex AMD: whether a release asset is the Sherex zip (the full package, not the
 /// `-update.zip` one made to be extracted over an install by hand).
@@ -154,6 +161,30 @@ fn prune_owned(install_dir: &Path, keep: &std::collections::HashSet<String>) -> 
         }
     }
     removed
+}
+
+/// Sherex AMD 1.17: the files of [`LATE_DIRS`] that the install's [`MANIFEST`] lists and the disk
+/// does not have (an update applied by a launcher of 1.16.28 or older), as the manifest writes them.
+pub fn missing_package_files() -> Vec<String> {
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(Path::to_owned))
+        .map(|dir| missing_in(&dir))
+        .unwrap_or_default()
+}
+
+fn missing_in(install_dir: &Path) -> Vec<String> {
+    let Ok(text) = fs::read_to_string(install_dir.join(MANIFEST)) else { return Vec::new() };
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .filter(|l| {
+            let top = l.split(['/', '\\']).next().unwrap_or("");
+            LATE_DIRS.iter().any(|late| top.eq_ignore_ascii_case(late))
+        })
+        .filter(|l| !install_dir.join(l).is_file())
+        .map(str::to_owned)
+        .collect()
 }
 
 /// Sherex AMD: on start, the install's own files are the ones its [`MANIFEST`] lists: what an
@@ -1025,8 +1056,10 @@ fn allowed_release_entry(raw: &str) -> Option<PathBuf> {
     let first = iter.next()?.as_os_str().to_str()?;
     let second = iter.next();
     match (first, second) {
-        ("vodka.exe" | LAUNCHER_EXE | "LEIA-ME.txt" | "JOGAR-sem-launcher.cmd" | MANIFEST, None) => Some(clean),
+        ("vodka.exe" | crate::process::NVIDIA_EXE | LAUNCHER_EXE | "LEIA-ME.txt" | "JOGAR-sem-launcher.cmd" | MANIFEST, None) => Some(clean),
         (SHADER_DIR | "D3D12" | "fsr" | "xess" | "licencas", Some(_)) => Some(clean),
+        (dir, Some(_)) if LATE_DIRS.iter().any(|late| dir.eq_ignore_ascii_case(late)) => Some(clean),
+        (crate::process::NVIDIA_SHADERS, Some(_)) => Some(clean),
         _ => None,
     }
 }
@@ -1255,7 +1288,9 @@ pub fn install_and_restart(
         None,
     );
 
+    // Sherex AMD 1.17: the new launcher waits for this one to close (one launcher at a time).
     process::command(&relaunch_target)
+        .arg(crate::AFTER_UPDATE)
         .spawn()
         .with_context(|| format!("Relaunching {}", relaunch_target.display()))?;
     app.exit(0);
@@ -1277,6 +1312,29 @@ mod tests {
         assert!(!is_newer("0.2.0", "0.1.9"));
         assert!(!is_newer("0.2.0", "0.2.0-rc.1"));
         assert!(!is_newer("0.2.0", "not-a-version"));
+    }
+
+    #[test]
+    fn late_folders_come_with_the_update_and_their_missing_files_are_found() {
+        assert_eq!(allowed_release_entry("Sherex-AMD-1.17.28/kerosene/bin/xinput1_4.dll"), Some(PathBuf::from("kerosene/bin/xinput1_4.dll")));
+        assert_eq!(allowed_release_entry("kerosene/mods/Kerosene.asi"), Some(PathBuf::from("kerosene/mods/Kerosene.asi")));
+        assert_eq!(allowed_release_entry("lafy/plugins/vise-luau.asi"), Some(PathBuf::from("lafy/plugins/vise-luau.asi")));
+        assert_eq!(allowed_release_entry("mods/Kerosene.asi"), None);
+        assert_eq!(
+            allowed_release_entry("Sherex-AMD-1.17.28/pipeline-list/created-pipelines.bin"),
+            Some(PathBuf::from("pipeline-list/created-pipelines.bin"))
+        );
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::write(
+            root.join(MANIFEST),
+            "# list\nvodka.exe\nkerosene/bin/xinput1_4.dll\nkerosene/mods/Kerosene.asi\nlafy/vise_core.dll\nfsr/x.dll\n",
+        )
+        .unwrap();
+        fs::create_dir_all(root.join("kerosene/mods")).unwrap();
+        fs::write(root.join("kerosene/mods/Kerosene.asi"), b"K").unwrap();
+        assert_eq!(missing_in(root), vec!["kerosene/bin/xinput1_4.dll".to_owned(), "lafy/vise_core.dll".to_owned()]);
+        assert!(missing_in(&root.join("nada")).is_empty());
     }
 
     #[test]

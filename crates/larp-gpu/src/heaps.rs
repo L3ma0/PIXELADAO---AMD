@@ -301,6 +301,10 @@ fn pools() -> std::sync::MutexGuard<'static, [Pool; KINDS]> {
 // Adapted from iPixzl/larp's upload burst handling. Keep VODKA's
 // five independent heap kinds, variable sizes and card pressure policy.
 static GROWTH: [Mutex<()>; KINDS] = [const { Mutex::new(()) }; KINDS];
+// Foreground uploads and the speculative worker share one bounded gate.
+// It is independent of the texture arena, which itself needs upload heaps.
+static UPLOAD_GROWTH: crate::refill::Refill = crate::refill::Refill::new();
+const UPLOAD_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
 const UPLOAD_LIMIT: usize = 8;
 const UPLOAD_IDLE_MS: u64 = 10_000;
 static PRESSURE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -318,7 +322,7 @@ fn request_growth(device: &ID3D12Device) {
         let device = device.clone();
         let work = move || {
             while rx.recv().is_ok() {
-                let _growth = GROWTH[Kind::Upload as usize].lock().unwrap_or_else(|e| e.into_inner());
+                let Some(_growth) = UPLOAD_GROWTH.begin(UPLOAD_WAIT) else { continue };
                 let needed = needs_room(&pools()[Kind::Upload as usize]);
                 if needed {
                     let _ = grow(&device, Kind::Upload, 0);
@@ -336,9 +340,30 @@ fn trim_upload(empty: usize, since: Option<u64>, now: u64, pressure: bool) -> bo
     pressure || (empty > 2 && since.is_some_and(|t| now.saturating_sub(t) >= UPLOAD_IDLE_MS))
 }
 
+/// Sherex AMD 1.17: the PC's read-back and shared heaps each kept one empty spare for the run
+/// (64 MiB each on an 8 GB card: part of the ~300 MB "free in the layer's heaps" in the PC's memory
+/// that the 13/12 benchmark held to its end, counted in the card's shared memory). A spare empty
+/// for [`UPLOAD_IDLE_MS`] goes, one a second; a later need makes a heap again.
+fn trim_idle_pc_spares(now: u64) {
+    for kind in [Kind::ReadBack, Kind::Shared] {
+        let released = {
+            let mut pools = pools();
+            pools[kind as usize]
+                .heaps
+                .iter_mut()
+                .find(|h| h.as_ref().is_some_and(|h| h.empty() && h.empty_since.is_some_and(|t| now.saturating_sub(t) >= UPLOAD_IDLE_MS)))
+                .and_then(Option::take)
+        };
+        if let Some(h) = released {
+            retire_uploads_of(kind, vec![h]);
+        }
+    }
+}
+
 /// Trim one cold spare per tick, or all empty uploads under memory pressure.
 /// Freeing a heap can enter the driver, so release after unlocking the table.
 pub(crate) fn second() {
+    trim_idle_pc_spares(crate::host::now_ms());
     if !crate::perf_flags::upload_heap_retain() && !crate::perf_flags::heap_grow_one() {
         return;
     }
@@ -371,11 +396,16 @@ pub(crate) fn second() {
 /// Releasing a 128 MiB heap may block in the driver. Keep the sweep off the
 /// presentation thread, with a bounded backlog and a synchronous fallback.
 fn retire_uploads(heaps: Vec<Heap>) {
+    retire_uploads_of(Kind::Upload, heaps);
+}
+
+/// As [`retire_uploads`], for heaps of `kind` (Sherex AMD 1.17: the PC's other kinds too).
+fn retire_uploads_of(kind: Kind, heaps: Vec<Heap>) {
     use std::sync::{OnceLock, mpsc};
-    static REAPER: OnceLock<Option<mpsc::SyncSender<Vec<Heap>>>> = OnceLock::new();
-    let release_all = |batch: Vec<Heap>| {
+    static REAPER: OnceLock<Option<mpsc::SyncSender<(Kind, Vec<Heap>)>>> = OnceLock::new();
+    let release_all = |(kind, batch): (Kind, Vec<Heap>)| {
         for heap in batch {
-            release(Kind::Upload, Some(heap));
+            release(kind, Some(heap));
         }
     };
     let worker = REAPER.get_or_init(|| {
@@ -384,11 +414,11 @@ fn retire_uploads(heaps: Vec<Heap>) {
             .spawn(move || rx.into_iter().for_each(release_all)).ok().map(|_| tx)
     });
     match worker {
-        Some(tx) => match tx.try_send(heaps) {
+        Some(tx) => match tx.try_send((kind, heaps)) {
             Ok(()) => {}
             Err(mpsc::TrySendError::Full(batch) | mpsc::TrySendError::Disconnected(batch)) => release_all(batch),
         },
-        None => release_all(heaps),
+        None => release_all((kind, heaps)),
     }
 }
 
@@ -407,8 +437,8 @@ fn retire_uploads(heaps: Vec<Heap>) {
 #[track_caller]
 fn take(device: &ID3D12Device, kind: Kind, len: u64) -> Option<(ID3D12Heap, usize, u64)> {
     let one = crate::perf_flags::heap_grow_one();
-    let mut growth = None;
-    loop {
+    // Some(None) is a refusal, not a request for more space.
+    let available = || {
         let mut pools = pools();
         let pool = &mut pools[kind as usize];
         let fullest = pool
@@ -432,29 +462,38 @@ fn take(device: &ID3D12Device, kind: Kind, len: u64) -> Option<(ID3D12Heap, usiz
             h.empty_since = None;
             let result = (h.heap.clone(), i, at);
             let ahead = one && kind == Kind::Upload && len >= MOST / 2 && needs_room(pool);
-            drop(pools);
-            if ahead {
-                request_growth(device);
-            }
-            return Some(result);
+            return Some(Some((result, ahead)));
         }
-        if pool.growth != Growth::Ready && !pool.growth.allowed(crate::host::now_ms()) {
-            return None;
-        }
-        if !one || growth.is_some() {
-            break;
-        }
-        // Recheck after waiting. Another allocator may have installed a
-        // heap or the GPU may have finished using a piece in the meantime.
-        drop(pools);
-        growth = Some(GROWTH[kind as usize].lock().unwrap_or_else(|e| e.into_inner()));
-    }
-    let made = grow(device, kind, len)?;
-    drop(growth);
-    if one && kind == Kind::Upload && len >= MOST / 2 && heap_size_of(kind) - len < 2 * MOST {
+        (pool.growth != Growth::Ready && !pool.growth.allowed(crate::host::now_ms())).then_some(None)
+    };
+    let make = || {
+        let made = grow(device, kind, len)?;
+        let ahead = one && kind == Kind::Upload && len >= MOST / 2 && heap_size_of(kind) - len < 2 * MOST;
+        Some((made, ahead))
+    };
+    let (piece, ahead) = take_or_grow(kind, one, available, make)?;
+    if ahead {
         request_growth(device);
     }
-    Some(made)
+    Some(piece)
+}
+
+fn take_or_grow<T>(
+    kind: Kind,
+    one: bool,
+    available: impl Fn() -> Option<Option<T>>,
+    make: impl FnOnce() -> Option<T>,
+) -> Option<T> {
+    if !one {
+        available().unwrap_or_else(make)
+    } else if kind == Kind::Upload {
+        UPLOAD_GROWTH.get_or_grow(UPLOAD_WAIT, available, make)
+    } else {
+        available().unwrap_or_else(|| {
+            let _growth = GROWTH[kind as usize].lock().unwrap_or_else(|e| e.into_inner());
+            available().unwrap_or_else(make)
+        })
+    }
 }
 
 // A zero reservation installs a whole spare. Failure to make a speculative
@@ -555,10 +594,9 @@ fn put_back(kind: Kind, heap: usize, mut at: u64, mut len: u64) {
         if !h.empty() {
             return;
         }
-        // Sherex AMD (rtheaps): every card kind of ours ages its empty heaps; VODKA 0.6.1: upload heaps kept too.
-        if kind.on_card() || retain {
-            h.empty_since = Some(crate::host::now_ms());
-        }
+        // Sherex AMD (rtheaps): every card kind of ours ages its empty heaps; VODKA 0.6.1: upload heaps kept too;
+        // Sherex AMD 1.17: the PC's read-back and shared ones too, for [`trim_idle_pc_spares`].
+        h.empty_since = Some(crate::host::now_ms());
         if retain && pool.heaps.iter().flatten().filter(|h| h.empty()).count() <= UPLOAD_LIMIT {
             return;
         }
@@ -606,6 +644,20 @@ pub(crate) fn trim_idle_card_spare() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn upload_growth_does_not_gate_other_heap_kinds_or_uncoordinated_requests() {
+        let result = take_or_grow(Kind::Upload, true, || None, || {
+            // Simulate a driver callback while the upload heap is being created.
+            assert_eq!(take_or_grow(Kind::Upload, true, || None, || Some(0)), None);
+            assert_eq!(take_or_grow(Kind::Upload, false, || None, || Some(1)), Some(1));
+            for kind in [Kind::ReadBack, Kind::Card, Kind::Shared, Kind::CardTilesFixed] {
+                assert_eq!(take_or_grow(kind, true, || None, || Some(2)), Some(2));
+            }
+            Some(3)
+        });
+        assert_eq!(result, Some(3));
+    }
 
     #[test]
     fn transient_memory_pressure_does_not_disable_a_pool_for_the_session() {

@@ -16,7 +16,16 @@ param(
     [Parameter(Mandatory = $true)][string]$Out,
     # Sherex AMD: 'rdna' packages Sherex RDNA (Sherex-RDNA-<v>, the launcher built with
     # SHEREX_EDITION=rdna), for older AMD cards; same folders and files as Sherex AMD.
-    [ValidateSet('amd', 'rdna')][string]$Edition = 'amd'
+    [ValidateSet('amd', 'rdna')][string]$Edition = 'amd',
+    # Sherex AMD 1.17: the NVIDIA core's tree (this tree with VODKA's own crates\larp-shader), built:
+    # its target\release\vodka.exe goes in as vodka-nvidia.exe and its target\shader-replace as
+    # shader-replace-nvidia (the launcher runs them on an NVIDIA card). Empty: an AMD-only package.
+    [string]$NvidiaBuild = '',
+    # Sherex AMD 1.17: the list of the game's pipelines that goes in pipeline-list\ (records of runs of
+    # ours: the title's descriptions and its shaders' hashes, no shader of the game), which the shader
+    # preparation merges into a player's on a first start. Empty: .sherex\pipeline-list\created-pipelines.bin
+    # where it is, else none.
+    [string]$PipelineList = ''
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -39,6 +48,14 @@ foreach ($need in $vodka, $launcher, $shaders) { if (-not (Test-Path $need)) { t
 Copy-Item $vodka, $launcher $pkg
 New-Item -ItemType Directory (Join-Path $pkg 'shader-replace-amd-wide') | Out-Null
 Copy-Item (Join-Path $shaders '*') (Join-Path $pkg 'shader-replace-amd-wide') -Recurse
+if ($NvidiaBuild) {
+    $nvExe = Join-Path $NvidiaBuild 'target\release\vodka.exe'
+    $nvShaders = Join-Path $NvidiaBuild 'target\shader-replace'
+    foreach ($need in $nvExe, $nvShaders) { if (-not (Test-Path $need)) { throw "Falta $need (compile o nucleo NVIDIA antes)." } }
+    Copy-Item $nvExe (Join-Path $pkg 'vodka-nvidia.exe')
+    New-Item -ItemType Directory (Join-Path $pkg 'shader-replace-nvidia') | Out-Null
+    Copy-Item (Join-Path $nvShaders '*') (Join-Path $pkg 'shader-replace-nvidia') -Recurse
+}
 
 # Every AMD replacement shader the sources list must be there (shaders\replace-amd).
 $expected = Get-ChildItem (Join-Path $root 'shaders\replace-amd') -File | ForEach-Object {
@@ -70,6 +87,22 @@ Get-ChildItem (Join-Path $kerosene.FullName 'licenses') -File | ForEach-Object {
     $licence = if ($_.Name -like 'Kerosene-*') { $_.Name } else { "Kerosene-" + $_.Name }
     Copy-Item $_.FullName (Join-Path $pkg ("licencas\" + $licence))
 }
+# Sherex AMD 1.17: the Lafy Music radio on VISE (both built from their code), which the launcher's "Lafy Music"
+# option puts beside vodka.exe (launcher process.rs sync_lafy); its credits and VISE's licence go with the others.
+$lafy = Get-ChildItem (Join-Path $root 'third-party') -Directory -Filter 'lafy-music-*' | Sort-Object Name | Select-Object -Last 1
+if (-not $lafy) { throw 'Falta third-party\lafy-music-*.' }
+New-Item -ItemType Directory (Join-Path $pkg 'lafy') | Out-Null
+Get-ChildItem $lafy.FullName | Where-Object Name -ne 'licenses' | ForEach-Object { Copy-Item $_.FullName (Join-Path $pkg 'lafy') -Recurse }
+Get-ChildItem (Join-Path $lafy.FullName 'licenses') -File | ForEach-Object { Copy-Item $_.FullName (Join-Path $pkg ("licencas\" + $_.Name)) }
+# Sherex AMD 1.17: the list of the game's pipelines (launcher process.rs PIPELINE_SEED).
+if (-not $PipelineList) { $PipelineList = Join-Path $PSScriptRoot 'pipeline-list\created-pipelines.bin' }
+if (Test-Path -LiteralPath $PipelineList) {
+    $head = [byte[]]::new(8); $fs = [IO.File]::OpenRead($PipelineList); [void]$fs.Read($head, 0, 8); $fs.Close()
+    if ([Text.Encoding]::ASCII.GetString($head) -ne 'VICPSOS1') { throw "$PipelineList nao e uma lista de pipelines." }
+    New-Item -ItemType Directory (Join-Path $pkg 'pipeline-list') -Force | Out-Null
+    Copy-Item -LiteralPath $PipelineList (Join-Path $pkg 'pipeline-list\created-pipelines.bin')
+}
+
 # VODKA's licence carries the base it is: one, for this one.
 Get-ChildItem (Join-Path $pkg 'licencas') -Filter 'VODKA-*-GPL-3.0-LICENSE.txt' | Remove-Item -Force
 Copy-Item (Join-Path $root 'LICENSE') (Join-Path $pkg "licencas\VODKA-$VodkaBase-GPL-3.0-LICENSE.txt")

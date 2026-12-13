@@ -36,3 +36,11 @@ node_modules/
 
 # Sherex AMD 1.16.28: the Kerosene mod menu (MIT) ships in the package, so its binaries are kept.
 !third-party/kerosene-*/**/*.dll
+# Sherex AMD 1.17: Lafy Music and VISE (built from their code here) ship in the package too.
+!third-party/lafy-*/**/*.dll
+
+# Sherex AMD 2.0: local test builds and package inputs, never in the repo (the pipeline list goes in
+# the release package only: package.ps1 -PipelineList).
+/pacote-teste/
+/target-v3/
+/.sherex/pipeline-list/

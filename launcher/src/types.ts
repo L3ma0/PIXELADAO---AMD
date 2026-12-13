@@ -1,7 +1,7 @@
 export type Values = Record<string, string>
 export type Tab = 'Play' | 'Setup' | 'Saves' | 'Settings' | 'Runtimes' | 'Console' | 'Shaders'
 export type ProcessKind = 'play' | 'shaders' | 'profile'
-export type SettingsTab = 'graphics' | 'upscaling' | 'keybinds' | 'game' | 'advanced'
+export type SettingsTab = 'graphics' | 'upscaling' | 'keybinds' | 'game' | 'music' | 'advanced'
 export type SprintMode = 'click' | 'hold' | 'tap' | 'holda'
 export type PromptStyle = 'auto' | 'keys' | 'xbox' | 'playstation'
 export type AutoCenterMode = 'auto' | 'off' | 'on'
@@ -65,8 +65,30 @@ export interface LaunchOptions {
   fillScreen: string
   /** Sherex AMD 1.16.28: the button prompts, LARP_PROMPTS: 'auto', 'playstation', 'xbox' or 'keys'. */
   prompts: string
+  /** Sherex AMD 1.17: how a PlayStation pad comes in, LARP_DUALSENSE: 'auto', 'direct' or 'remapper'. */
+  psPad: string
+  /** Sherex AMD 1.17: "Segurar a VRAM", LARP_POOL_LIMIT: 'auto', 'off', 'scenes', 'game' or 'total'. */
+  vramHold: string
+  /** Sherex AMD 1.17: the card's use it holds at, LARP_POOL_LIMIT_MB (null: the system's limit). */
+  vramHoldMb: number | null
   /** Sherex AMD 1.16.28: the bundled Kerosene mod menu beside vodka.exe. */
   kerosene: boolean
+  /** Sherex AMD 1.17: the bundled Lafy Music radio (on VISE) beside vodka.exe. */
+  lafyMusic: boolean
+}
+
+/** Sherex AMD 1.17: the Lafy Music radio's own settings (launcher `lafy.rs`). */
+export interface LafySettings {
+  available: boolean
+  installed: boolean
+  dataDir: string
+  musicDir: string
+  defaultMusicDir: string
+  links: string
+  start: string
+  spotify: boolean
+  spotifyLaunch: boolean
+  youtubeAutoDownload: boolean
 }
 
 export interface Theme {

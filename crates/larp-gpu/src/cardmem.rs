@@ -191,12 +191,7 @@ fn refresh_look(l: &mut Look) {
     if l.at.is_some_and(|at| l.frame == frame && at.elapsed() < HELD) {
         return;
     }
-    let asked = ASKED.load(Relaxed);
-    l.figures = crate::host::host().and_then(|h| h.video_memory()).map(|[system, used, ..]| Figures {
-        budget: if asked == 0 { system } else { system.min(asked) },
-        system,
-        used,
-    });
+    l.figures = fresh_figures();
     l.heaps = crate::texheap::bytes().map_or(0, |[heaps, _]| heaps);
     l.placed = 0;
     (l.frame, l.at) = (frame, Some(Instant::now()));
@@ -204,6 +199,37 @@ fn refresh_look(l: &mut Look) {
     if l.figures.is_some_and(|f| f.used > f.target()) {
         add(LOOKS_OVER, 1);
     }
+}
+
+/// Sample after a large allocation without resetting this frame's placement accounting.
+pub(crate) fn fresh_figures() -> Option<Figures> {
+    let asked = ASKED.load(Relaxed);
+    crate::host::host().and_then(|h| h.video_memory()).map(|[system, used, ..]| Figures {
+        budget: budget_of(asked, system, headroom()),
+        system,
+        used,
+    })
+}
+
+/// Sherex AMD 1.17: the budget the layer goes by: the system's, or the launch's where lower, and
+/// with a launch's budget never closer than `headroom` to the system's. The system's budget falls
+/// as other programs take the card (13/12 benchmark, 9 h without a restart, `dwm` at 1.2 GB:
+/// 7,379 at the start, ~6,700 in the mission), and the launch's 6,500 then sat 200 MB from it: a
+/// new area's textures and geometry went 700 MB past, into the PC's memory. Never under three
+/// quarters of the launch's budget.
+fn budget_of(asked: u64, system: u64, headroom: u64) -> u64 {
+    if asked == 0 {
+        return system;
+    }
+    system.min(asked.min(system.saturating_sub(headroom).max(asked / 4 * 3)))
+}
+
+/// Sherex AMD 1.17: `LARP_CARD_HEADROOM_MB` (512 unless set; 0 turns it off).
+fn headroom() -> u64 {
+    static MB: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *MB.get_or_init(|| {
+        std::env::var("LARP_CARD_HEADROOM_MB").ok().and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(512)
+    }) << 20
 }
 
 /// The card's memory as the layer goes by it this frame; `None`: the
@@ -225,6 +251,12 @@ static TEXTURE_DROP: AtomicU64 = AtomicU64::new(0);
 static TEXTURE_DROP_PLACED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// The player's texture detail: `levels` below the title's choice.
+/// Sherex AMD 1.17: the card's use and the system's budget for it now, in bytes (`larp-hle`'s
+/// detail governor).
+pub fn card_use() -> Option<(u64, u64)> {
+    figures().map(|f| (f.used, f.system))
+}
+
 pub fn ask_texture_drop(levels: u32) {
     let levels = levels.min(MOST_TEXTURE_DROP);
     if TEXTURE_DROP.swap(u64::from(levels), Relaxed) != u64::from(levels) {
@@ -618,6 +650,119 @@ impl StreamPressure {
     }
 }
 
+/// Sherex AMD 1.17: the title's streaming budget shrunk while the far textures are at their
+/// thinnest and the card is still past the system's budget: thousandths of the launch's
+/// category target, and frames in a row pressed (past) and calm (under the target).
+static SHRINK: Mutex<(u64, u32, u32)> = Mutex::new((1000, 0, 0));
+/// Frames at the most pressure and past the system's budget before a step down (3 s at 30 fps),
+/// frames under the target before a step back up (60 s), the step and the least.
+const SHRINK_FRAMES: u32 = 90;
+const GROW_FRAMES: u32 = 1800;
+const SHRINK_STEP: u64 = 100;
+const SHRINK_LEAST: u64 = 700;
+/// Sherex AMD 1.17: the least in a cutscene with the card near its limit, reached at once
+/// (`crate::pager` "Segurar a VRAM": the 13/12 test 41 held the pool in cutscenes and the title
+/// cut them short; room is made by thinning the city's far textures instead).
+const SCENE_LEAST: u64 = 350;
+/// Sherex AMD 1.17: the least out of the cutscenes with "Segurar a VRAM" on (`crate::pager`
+/// `limit_scene`'s switch): the 13/12 test 42 held 70% and the card stayed at its limit (6,987 of
+/// 6,955 MB at the end), so what Windows had moved to the PC's memory never came back (it does
+/// only with room under the budget). Down to half there; back up only after a calm under the
+/// target ([`GROW_FRAMES`], ~700 MB under the system's budget on an 8 GB card).
+const HELD_LEAST: u64 = 500;
+
+/// In a cutscene, the card counts as near its limit this far under it (a scene's loads come at
+/// once: ~600 MB past the system's budget in the 13/12 benchmark).
+const SCENE_ROOM: u64 = 1024 << 20;
+
+/// Sherex AMD 1.17: `LARP_STREAM_SHRINK=0` turns [`shrink_step`] off.
+fn shrink_enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        !std::env::var("LARP_STREAM_SHRINK").is_ok_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false"))
+    })
+}
+
+/// Sherex AMD 1.17: the streaming budget's next value in thousandths (`now`) after one frame at
+/// pressure `level`: down a step after [`SHRINK_FRAMES`] frames at the most pressure with the card
+/// past the system's budget, back up a step after [`GROW_FRAMES`] frames with the card under its
+/// target and not near the system's budget. The new value when it changes.
+#[allow(clippy::too_many_arguments)]
+fn shrink_next(
+    state: &mut (u64, u32, u32),
+    level: u32,
+    card_over: bool,
+    card_past: bool,
+    card_near: bool,
+    scene: bool,
+    least: u64,
+) -> Option<u64> {
+    let (milli, hot, calm) = state;
+    // Sherex AMD 1.17: in a cutscene, at once to the scene's least with the card near its limit,
+    // and nothing back up until it ends; then back to the game's least at once.
+    if scene {
+        *hot = 0;
+        *calm = 0;
+        if (card_past || card_near) && *milli > SCENE_LEAST {
+            *milli = SCENE_LEAST;
+            return Some(*milli);
+        }
+        return None;
+    }
+    if *milli < least {
+        *milli = least;
+        return Some(*milli);
+    }
+    if level >= MOST_PRESSURE && card_past {
+        *calm = 0;
+        *hot += 1;
+        if *hot >= SHRINK_FRAMES && *milli > least {
+            *hot = 0;
+            *milli = milli.saturating_sub(SHRINK_STEP).max(least);
+            return Some(*milli);
+        }
+        return None;
+    }
+    *hot = 0;
+    if card_over || card_near {
+        *calm = 0;
+        return None;
+    }
+    *calm += 1;
+    if *calm >= GROW_FRAMES && *milli < 1000 {
+        *calm = 0;
+        *milli = (*milli + SHRINK_STEP).min(1000);
+        return Some(*milli);
+    }
+    None
+}
+
+fn shrink_step(level: u32, card_over: bool, card_past: bool, card_near: bool) {
+    if !shrink_enabled() {
+        return;
+    }
+    let scene = crate::pager::limit_scene();
+    let card_near = card_near
+        || figures().is_some_and(|f| {
+            crate::pager::limit_card_over(f.used) || (scene && f.system > 0 && f.used.saturating_add(SCENE_ROOM) > f.system)
+        });
+    let Ok(mut s) = SHRINK.try_lock() else { return };
+    let least = if crate::pager::limit_on() { HELD_LEAST } else { SHRINK_LEAST };
+    if let Some(milli) = shrink_next(&mut s, level, card_over, card_past, card_near, scene, least)
+        && crate::pager::shrink_categories(milli)
+    {
+        tracing::info!(
+            percent = milli / 10,
+            scene,
+            card_mb = figures().map_or(0, |f| f.used >> 20),
+            system_mb = figures().map_or(0, |f| f.system >> 20),
+            "streaming budget: the title's streamed textures and geometry held to {}% of the launch's target (Sherex: the \
+             card past the system's budget with the far textures at their thinnest; LARP_STREAM_SHRINK=0 turns it off)",
+            milli / 10
+        );
+    }
+}
+
 /// Sherex AMD (VIctory 8 GB): `LARP_PRESSURE_PAST_BUDGET=0` turns off the
 /// pressure at the system's own budget ([`Sample::card_past`]).
 fn past_budget_enabled() -> bool {
@@ -667,8 +812,12 @@ pub(crate) fn pressure_tick(frame: u64) {
     let pool_milli = if budget == 0 { 0 } else { (u128::from(used) * 1000 / u128::from(budget)) as u64 };
     if frame % SUMMARY_FRAMES == 0 {
         summary(p.level, used, budget, refused);
+        crate::rt::memory_line();
+        crate::copyheaps::report();
     }
-    if let Some(level) = p.step(Sample { refused, pool_milli, card_over, card_past, card_near }) {
+    let stepped = p.step(Sample { refused, pool_milli, card_over, card_past, card_near });
+    shrink_step(p.level, card_over, card_past, card_near);
+    if let Some(level) = stepped {
         PRESSURE_LEVEL.store(u64::from(level), Relaxed);
         tracing::info!(
             level,
@@ -687,7 +836,7 @@ pub(crate) fn pressure_tick(frame: u64) {
     // The pool's budget follows a new scene's demand while the card has room
     // (`crate::pager` "The elastic budget"), outside the pressure's lock.
     if let Some(f) = figures() {
-        crate::pager::elastic_tick(f.used, texture_heap_room(), f.target());
+        crate::pager::elastic_tick(f.used, texture_heap_room(), f.target(), card_past);
     }
 }
 
@@ -979,6 +1128,66 @@ mod tests {
     use super::*;
 
     const GB: u64 = 1 << 30;
+
+    /// The launch's budget keeps its headroom under a system's budget that fell, never under three
+    /// quarters of itself; without a launch's budget the system's holds.
+    #[test]
+    fn the_budget_keeps_headroom_under_the_systems() {
+        const MB: u64 = 1 << 20;
+        assert_eq!(budget_of(6500 * MB, 7379 * MB, 512 * MB), 6500 * MB);
+        assert_eq!(budget_of(6500 * MB, 6750 * MB, 512 * MB), 6238 * MB);
+        assert_eq!(budget_of(6500 * MB, 5000 * MB, 512 * MB), 4875 * MB);
+        assert_eq!(budget_of(6500 * MB, 4000 * MB, 512 * MB), 4000 * MB);
+        assert_eq!(budget_of(0, 6750 * MB, 512 * MB), 6750 * MB);
+        assert_eq!(budget_of(6500 * MB, 6750 * MB, 0), 6500 * MB);
+    }
+
+    /// The streaming budget steps down only at the most pressure with the card past the system's
+    /// budget, to 70% at the least, and back up after a long calm.
+    #[test]
+    fn the_stream_budget_shrinks_at_the_most_pressure_and_grows_back() {
+        let mut s = (1000, 0, 0);
+        for _ in 0..SHRINK_FRAMES - 1 {
+            assert_eq!(shrink_next(&mut s, MOST_PRESSURE, true, true, true, false, SHRINK_LEAST), None);
+        }
+        assert_eq!(shrink_next(&mut s, MOST_PRESSURE, true, true, true, false, SHRINK_LEAST), Some(900));
+        assert_eq!(shrink_next(&mut s, MOST_PRESSURE - 1, true, true, true, false, SHRINK_LEAST), None, "below the most pressure: no step");
+        for _ in 0..10 * SHRINK_FRAMES {
+            shrink_next(&mut s, MOST_PRESSURE, true, true, true, false, SHRINK_LEAST);
+        }
+        assert_eq!(s.0, SHRINK_LEAST);
+        for _ in 0..GROW_FRAMES - 1 {
+            assert_eq!(shrink_next(&mut s, 0, false, false, false, false, SHRINK_LEAST), None);
+        }
+        assert_eq!(shrink_next(&mut s, 0, false, false, false, false, SHRINK_LEAST), Some(SHRINK_LEAST + SHRINK_STEP));
+        let mut near = (800, 0, GROW_FRAMES - 1);
+        assert_eq!(shrink_next(&mut near, 0, false, false, true, false, SHRINK_LEAST), None, "near the system's budget: no growth");
+        assert_eq!(near.2, 0);
+        // A cutscene near the limit: at once to the scene's least, held there through the scene,
+        // back to the game's least at once after it.
+        let mut scene = (1000, 0, 0);
+        assert_eq!(shrink_next(&mut scene, 0, false, false, false, true, SHRINK_LEAST), None, "a scene with room: nothing");
+        assert_eq!(shrink_next(&mut scene, 0, false, false, true, true, SHRINK_LEAST), Some(SCENE_LEAST));
+        assert_eq!(shrink_next(&mut scene, 0, false, false, false, true, SHRINK_LEAST), None, "the scene goes on: held");
+        assert_eq!(shrink_next(&mut scene, 0, false, false, true, false, SHRINK_LEAST), Some(SHRINK_LEAST));
+        // With "Segurar a VRAM": down to half in the game too, a step at a time, and nothing back up
+        // after a scene.
+        let mut held = (700, 0, 0);
+        for _ in 0..SHRINK_FRAMES - 1 {
+            assert_eq!(shrink_next(&mut held, MOST_PRESSURE, true, true, true, false, HELD_LEAST), None);
+        }
+        assert_eq!(shrink_next(&mut held, MOST_PRESSURE, true, true, true, false, HELD_LEAST), Some(600));
+        for _ in 0..10 * SHRINK_FRAMES {
+            shrink_next(&mut held, MOST_PRESSURE, true, true, true, false, HELD_LEAST);
+        }
+        assert_eq!(held.0, HELD_LEAST);
+        let mut after = (SCENE_LEAST, 0, 0);
+        assert_eq!(
+            shrink_next(&mut after, 0, false, false, true, false, HELD_LEAST),
+            Some(HELD_LEAST),
+            "after the scene, back to the game's least at once"
+        );
+    }
 
     /// An 8 GB card as the system budgets it (~7.5 GB): target ~7.03 GB.
     fn eight(used: u64) -> Figures {

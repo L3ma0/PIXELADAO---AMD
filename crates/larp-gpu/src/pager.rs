@@ -121,6 +121,9 @@ pub struct Title {
     /// `g_mem_stream_category_budgets`: [`CATEGORIES`] budgets of eight
     /// bytes each.
     pub categories: usize,
+    /// Sherex AMD 1.17: `g_sys_pause_q`, the title's pause reasons (a byte; bit 1 while it waits
+    /// for the streaming around a point), for [`streaming_pause`]; 0: not known.
+    pub pause: usize,
 }
 
 /// The title's streaming categories, each with a budget of its own.
@@ -169,15 +172,32 @@ pub fn install(title: Title, in_flight: fn(usize, usize) -> bool, budget: Option
 /// The target for scaling streaming categories. Use the explicit target when
 /// present. For an adapter under 10 GiB, otherwise use a third of the lesser
 /// of its dedicated memory and the current process budget, rounded to 64 KiB.
-fn auto_category_target(asked: u64, process_budget: u64, physical: u64) -> u64 {
+///
+/// `nvidia_wine` (a discrete NVIDIA card under Wine/Proton): the same third
+/// on a card of any size, but at most [`NVIDIA_WINE_MOST`]. There the title's
+/// own budgets stream so much that the NVIDIA kernel driver fails a GPU
+/// mapping (`intermapRegisterDmaMapping: Failed to insert new mapping node`,
+/// then the run dies, sometimes with the PC): on an RTX 3080 12 GB, driver
+/// 620.73, a budget of 5000 MB had three of five runs end so, 3000 MB none.
+fn auto_category_target(asked: u64, process_budget: u64, physical: u64, nvidia_wine: bool) -> u64 {
     if asked != 0 {
         return asked;
     }
-    if physical == 0 || physical >= (10 << 30) {
+    if physical == 0 {
         return 0;
     }
-    (process_budget.min(physical) / 3) & !0xFFFF
+    let third = (process_budget.min(physical) / 3) & !0xFFFF;
+    if nvidia_wine {
+        return third.min(NVIDIA_WINE_MOST);
+    }
+    if physical >= (10 << 30) {
+        return 0;
+    }
+    third
 }
+
+/// [`auto_category_target`]'s most on a discrete NVIDIA card under Wine.
+const NVIDIA_WINE_MOST: u64 = 3000 << 20;
 
 /// The target the launch asked for (`larp run --stream-budget`) lowers
 /// the category budgets in its ratio to the console pool. Where the
@@ -205,7 +225,9 @@ fn lower_categories() {
     let source = if asked != 0 { "--stream-budget" } else { "auto for this card's memory" };
     let physical = crate::host::host().map_or(0, |h| h.adapter_memory());
     let process = crate::cardmem::figures().map_or(0, |f| f.budget);
-    let asked = auto_category_target(asked, process, physical);
+    // Apply PR #746 only to a discrete NVIDIA adapter under Wine.
+    let nvidia_wine = physical != 0 && crate::host::on_wine() && larp_shader::emit::host_nvidia();
+    let asked = auto_category_target(asked, process, physical, nvidia_wine);
     if asked == 0 {
         return;
     }
@@ -224,6 +246,12 @@ fn lower_categories() {
     // SAFETY: init is paused in the pager's open, before any hand-out;
     // the resolved counters and ten categories are live title memory.
     let Some(categories) = (unsafe { scale_categories(t, asked) }) else { return };
+    for (native, c) in NATIVE_CATEGORIES.iter().zip(&categories) {
+        native.store(c[0], Relaxed);
+    }
+    CATEGORY_OWN.store(own, Relaxed);
+    CATEGORY_TARGET.store(asked, Relaxed);
+    CATEGORY_NOW.store(asked, Relaxed);
     let mb = |i: usize| categories.iter().map(|c| format!("{:.1}", c[i] as f64 / 1048576.0)).collect::<Vec<_>>().join(", ");
     tracing::info!(
         "streamed memory: the native total pool stays {} MB; category target {} MB ({}), category budgets from {} MB to {} MB",
@@ -233,6 +261,38 @@ fn lower_categories() {
         mb(0),
         mb(1)
     );
+}
+
+/// Sherex AMD 1.17: the title's own category budgets, its native pool and the launch's category
+/// target, as [`lower_categories`] found and set them (0: none lowered), for [`shrink_categories`].
+static NATIVE_CATEGORIES: [AtomicU64; CATEGORIES] = [const { AtomicU64::new(0) }; CATEGORIES];
+static CATEGORY_OWN: AtomicU64 = AtomicU64::new(0);
+static CATEGORY_TARGET: AtomicU64 = AtomicU64::new(0);
+/// Sherex AMD 1.17: the categories' total now (the target, shrunk by `shrink_categories`), the
+/// pool's ceiling of the limiter's "total" mode; 0: the categories are the title's.
+static CATEGORY_NOW: AtomicU64 = AtomicU64::new(0);
+
+/// Sherex AMD 1.17: the category budgets at `milli` thousandths of the launch's category target
+/// (1000: as [`lower_categories`] set them), written under the title's pager lock. The title reads
+/// them as it fits each category: past one it lowers the level caps of the category's lowest
+/// owners, textures and geometry alike, which the far textures' thinning (`crate::cardmem`) never
+/// reaches. `false` where the launch lowered none (no target to go by).
+pub(crate) fn shrink_categories(milli: u64) -> bool {
+    let (own, target) = (CATEGORY_OWN.load(Relaxed), CATEGORY_TARGET.load(Relaxed));
+    if own == 0 || target == 0 {
+        return false;
+    }
+    let asked = u128::from(target) * u128::from(milli.min(1000)) / 1000;
+    CATEGORY_NOW.store(asked as u64, Relaxed);
+    let l = Locked::take();
+    for (i, native) in NATIVE_CATEGORIES.iter().enumerate() {
+        let v = ((u128::from(native.load(Relaxed)) * asked / u128::from(own)) as u64) & !0xFFFF;
+        // SAFETY: the title's ten category budgets, eight bytes each in its image, written under
+        // its pager lock as its fit reads them.
+        unsafe { ((l.0.categories + i * 8) as *mut u64).write_volatile(v) };
+    }
+    drop(l);
+    true
 }
 
 /// Lowers category targets without restricting the admission of required loads.
@@ -335,10 +395,29 @@ impl Locked<'_> {
         if self.used().checked_add(bytes).is_some_and(|used| used <= self.budget()) {
             return true;
         }
+        if self.limit_gives_back(bytes) {
+            return true;
+        }
         self.starve();
         add(REFUSED_BUDGET, 1);
         refused_for_budget();
         false
+    }
+    /// Sherex AMD 1.17: the pool's limiter never refuses past the title's own budget in its
+    /// streaming pause (a starved pool in that pause breaks into the debugger, larp #1523) nor in
+    /// a cutscene (the title cuts it short): a hand-out the held budget refuses there has the own
+    /// budget back at once, under this lock, as without the limiter.
+    fn limit_gives_back(&self, bytes: u64) -> bool {
+        let own = ELASTIC_BASE.load(Relaxed);
+        // A scene gives the whole budget back in the "cenas" mode alone (in the others its
+        // allowance comes with the next frame's tick, `scene_allowance`).
+        if !pool_limit_on() || own <= self.budget() || !(pause_held(self.0.pause) || (limit_scene() && pool_limit() == PoolLimit::Scenes)) {
+            return false;
+        }
+        // SAFETY: the title's pool budget, eight bytes in its image; written under the lock this holds.
+        unsafe { (self.0.budget as *mut u64).write_volatile(own) };
+        LIMIT_GAVE_BACK.fetch_add(1, Relaxed);
+        self.used().checked_add(bytes).is_some_and(|used| used <= own)
     }
     fn starve(&self) {
         // SAFETY: the title's flag, a byte in its image.
@@ -1543,7 +1622,226 @@ fn elastic_next(
 /// One frame's step of the elastic budget (comment above), with the card's
 /// use, the free space in the texture heaps and the target: the new budget
 /// if it moved.
-pub(crate) fn elastic_tick(card: u64, room: u64, target: u64) -> Option<u64> {
+// Sherex AMD 1.17: the streaming pool's limiter (`LARP_POOL_LIMIT=1`, the launcher's "Segurar a
+// VRAM nas cenas", on by default on cards of 8 GB and less).
+//
+// The category budgets (`--stream-budget`, `shrink_categories`) only make the title lower the
+// level caps of a category's lowest owners: what a scene needs (a cutscene's characters and set)
+// still comes in, up to the pool's own budget (3,977 MB as a Series S), which the layer keeps
+// because a pool lowered under what the title must load had it retry for good (larp #1523,
+// int3 0x80000003). In the 13/12 benchmark the pool went to 3,868 MB in the cutscenes with the
+// categories at 70% of 2,800, and the card 600 MB past the system's budget. So, out of the
+// cutscenes ([`PoolLimit`]: held in them, the title cut them short), while the card is past the
+// system's budget and the title is not waiting for its streaming, the pool's budget is held at
+// its use: nothing new comes in until the title's own fit lets something go. While it
+// waits for its streaming (bit 1 of `g_sys_pause_q`, larp 1543b9a6) the pool has its own budget
+// back at once, so what the wait is for comes in. And a title refused for
+// [`LIMIT_STARVE_FRAMES`] frames in a row is lent [`LIMIT_LOAN`] more: at worst the card fills as
+// it did without the limiter, nothing waits for good.
+
+/// Frames refused in a row while held with the pool's use not falling (the title's fit letting
+/// nothing go) before a loan, the loan, and how long it stays lent.
+const LIMIT_STARVE_FRAMES: u64 = 90;
+const LIMIT_LOAN: u64 = 128 << 20;
+const LIMIT_LOAN_FRAMES: u64 = 120;
+static LIMIT_STARVE: AtomicU64 = AtomicU64::new(0);
+/// The pool's lowest use since the refusals began: a use under it is the title letting go.
+static LIMIT_STARVE_USE: AtomicU64 = AtomicU64::new(u64::MAX);
+/// The limiter's log lines, at most one every [`LIMIT_LOG_MS`] (loans always).
+const LIMIT_LOG_MS: u64 = 2000;
+static LIMIT_LOG_AT: AtomicU64 = AtomicU64::new(0);
+static LIMIT_HELD_FRAMES: AtomicU64 = AtomicU64::new(0);
+/// The budget lent and the frames it stays lent.
+static LIMIT_LENT: AtomicU64 = AtomicU64::new(0);
+static LIMIT_LENT_FRAMES: AtomicU64 = AtomicU64::new(0);
+/// What the limiter did last (0 nothing, 1 held, 2 the pause's budget back), for its log lines.
+static LIMIT_STATE: AtomicU64 = AtomicU64::new(0);
+static LIMIT_LOANS: AtomicU64 = AtomicU64::new(0);
+/// Hand-outs that had the own budget back in the pause ([`Locked::limit_gives_back`]).
+static LIMIT_GAVE_BACK: AtomicU64 = AtomicU64::new(0);
+
+/// Sherex AMD 1.17: the limiter's modes (`LARP_POOL_LIMIT`, the launcher's "Segurar a VRAM").
+///
+/// In a cutscene nothing is ever held: test 41 (13/12) held the pool there and the title cut its
+/// cutscenes short, back to the game, as their next shots could not come in. There room is made
+/// instead: with the card near its limit the categories drop at once to half
+/// (`crate::cardmem` `SCENE_LEAST`), so the title lets the city's far textures go. A cutscene is
+/// known by the title's lock of the camera's look (`mouselook`); where that is not known (mouse
+/// aiming off) nothing is held at all, as any moment could be one.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum PoolLimit {
+    Off,
+    /// Room made in the cutscenes only.
+    Scenes,
+    /// And, out of them, the pool held whenever the card is past its limit.
+    Past,
+    /// As [`PoolLimit::Past`], and out of the cutscenes the pool never grows past the
+    /// categories' total (the streaming budget) either, card or not.
+    Total,
+}
+
+fn parse_pool_limit(v: &str) -> PoolLimit {
+    match v.trim().to_ascii_lowercase().as_str() {
+        "1" | "on" | "true" | "past" | "jogo" | "game" => PoolLimit::Past,
+        "scenes" | "cenas" | "cutscenes" => PoolLimit::Scenes,
+        "total" | "full" => PoolLimit::Total,
+        _ => PoolLimit::Off,
+    }
+}
+
+/// `LARP_POOL_LIMIT_MB`: the card's use the limiter holds at (MB), if under the system's budget
+/// less the margin (`crate::cardmem::card_past`), which it always holds at; 0: that one only.
+fn pool_limit_mb() -> u64 {
+    static MB: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *MB.get_or_init(|| std::env::var("LARP_POOL_LIMIT_MB").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0))
+}
+
+/// Sherex AMD 1.17: `LARP_POOL_LIMIT_MARGIN_MB`: out of the cutscenes, in the "game" and "total"
+/// modes, the pool is held this far under the system's budget already (default 384 MB; 0: at it).
+/// The 13/12 test 48 held at the budget (8,074 frames) and the card sat at it, 7.0-7.1 GB, where
+/// Windows moves the card's memory to the PC's (the moved part grew 584 → 888 MB) and the frame
+/// went to 7-8 fps; held this far under it, the card keeps room.
+fn pool_limit_margin() -> u64 {
+    static MB: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *MB.get_or_init(|| std::env::var("LARP_POOL_LIMIT_MARGIN_MB").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(384)) << 20
+}
+
+/// Sherex AMD 1.17: whether the card is past the limit the pool is held at in the game: the
+/// system's budget `past` it, the player's own `limit` (0: none), or `margin` under the system's
+/// budget `system` (0: not known).
+fn past_in_game(card: u64, system: u64, past: bool, limit: u64, margin: u64) -> bool {
+    past || (limit > 0 && card > limit) || (margin > 0 && system > 0 && card.saturating_add(margin) > system)
+}
+
+fn pool_limit() -> PoolLimit {
+    static MODE: std::sync::OnceLock<PoolLimit> = std::sync::OnceLock::new();
+    *MODE.get_or_init(|| {
+        let mode = std::env::var("LARP_POOL_LIMIT").map_or(PoolLimit::Off, |v| parse_pool_limit(&v));
+        if mode != PoolLimit::Off {
+            tracing::info!(
+                mode = ?mode,
+                card_limit_mb = pool_limit_mb(),
+                "streamed memory: the pool is held at its use while the card is past its limit (0: the system's budget), \
+                 its own budget back while the title waits for its streaming (Sherex AMD; LARP_POOL_LIMIT, LARP_POOL_LIMIT_MB)"
+            );
+        }
+        mode
+    })
+}
+
+fn pool_limit_on() -> bool {
+    pool_limit() != PoolLimit::Off
+}
+
+/// Sherex AMD 1.17: whether "Segurar a VRAM" is on (`crate::cardmem`: the stream budget goes
+/// down to half in the game too).
+pub(crate) fn limit_on() -> bool {
+    pool_limit_on()
+}
+
+/// Sherex AMD 1.17: a cutscene known (the title's lock of the camera's look) with the limiter
+/// on, for `crate::cardmem`'s room making.
+pub(crate) fn limit_scene() -> bool {
+    let (scene, known) = crate::framewarp::look_lock_by_title();
+    pool_limit_on() && known && scene
+}
+
+/// Sherex AMD 1.17: the card's use `card` past the player's own limit (`LARP_POOL_LIMIT_MB`).
+pub(crate) fn limit_card_over(card: u64) -> bool {
+    let limit = pool_limit_mb() << 20;
+    pool_limit_on() && limit > 0 && card > limit
+}
+
+/// Sherex AMD 1.17: whether the limiter in `mode` holds the pool now: the card `past` its limit,
+/// the camera's look locked by the title (`scene`, where `scene_known`), the pool's use `used`
+/// against the categories' total `cap` (0: none).
+fn limit_holds(mode: PoolLimit, past: bool, scene: bool, scene_known: bool, used: u64, cap: u64) -> bool {
+    if scene || !scene_known {
+        return false;
+    }
+    match mode {
+        PoolLimit::Off | PoolLimit::Scenes => false,
+        PoolLimit::Past => past,
+        PoolLimit::Total => past || (cap > 0 && used >= cap),
+    }
+}
+
+/// Milliseconds since the limiter's first look, for the pace of its log lines.
+fn limit_clock_ms() -> u64 {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    START.get_or_init(std::time::Instant::now).elapsed().as_millis() as u64 + LIMIT_LOG_MS
+}
+
+/// Sherex AMD 1.17: whether the title's pause byte at `at` holds the wait for the streaming
+/// around a point (its bit 1, larp 1543b9a6 `STREAMING_PAUSE`); `false` where it is not known.
+fn pause_held(at: usize) -> bool {
+    // SAFETY: the title's pause byte in its image, read without its lock (a byte).
+    at != 0 && unsafe { (at as *const u8).read_volatile() } & 2 != 0
+}
+
+/// Sherex AMD 1.17: the limiter's budget from the elastic budget's `next`, the pool's own
+/// budget `base`, its use `used` and the budget `lent` now: the own budget at least while
+/// `paused`; while it `holds` ([`limit_holds`]), at most the use (rounded up to a step, so never
+/// under it) or what is lent.
+fn limit_next(next: u64, base: u64, used: u64, lent: u64, paused: bool, holds: bool, scene_cap: Option<u64>) -> u64 {
+    // Not held: the own budget back at once (test 41: left where the hold had put it, the budget
+    // fell at each hold, 3,977 to 2,592 MB, and the title was refused a thousand times a second).
+    if paused {
+        return next.max(base);
+    }
+    let at_use = used.div_ceil(ELASTIC_STEP) * ELASTIC_STEP;
+    // Sherex AMD 1.17: a scene with the card past its limit in the "game" and "total" modes grows
+    // up to its allowance ([`scene_allowance`]), never under the use, and what is lent.
+    if let Some(cap) = scene_cap {
+        return next.max(base).min(cap.max(at_use)).max(lent);
+    }
+    if !holds {
+        return next.max(base);
+    }
+    next.min(at_use).max(lent)
+}
+
+/// Sherex AMD 1.17: in the "game" and "total" modes a scene (the title's lock of the camera's
+/// look) with the card past its limit may grow the pool this far past its use as the scene began
+/// (`LARP_POOL_LIMIT_SCENE_MB`, default 256), not to the pool's own budget. Test 49 (13/12, the
+/// hospital): after a death the look was locked and freed some ten times in two minutes (the death,
+/// the way back, the mission's own shots), each lock gave the pool its whole budget back, the
+/// title filled it to 3.7 GB and the card went to 7.3-7.6 GB, where the hold that followed kept it.
+/// Scenes less than [`SCENE_JOIN_MS`] apart share one allowance.
+fn scene_allowance() -> u64 {
+    static MB: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    // (512 in test 50-54; 256 since 13/12 ~18:45, the scenes being where the card still went past.)
+    *MB.get_or_init(|| std::env::var("LARP_POOL_LIMIT_SCENE_MB").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(256)) << 20
+}
+const SCENE_JOIN_MS: u64 = 10_000;
+/// The pool's use as the scene began (0: no scene), the last scene's, and when it ended.
+static SCENE_BASE: AtomicU64 = AtomicU64::new(0);
+static SCENE_LAST_BASE: AtomicU64 = AtomicU64::new(0);
+static SCENE_ENDED_MS: AtomicU64 = AtomicU64::new(0);
+
+/// Sherex AMD 1.17: the scene's base now: kept while it lasts; at its start the last scene's where
+/// that one ended less than [`SCENE_JOIN_MS`] before (`now` ms), else the use `at_use`. `None` out of a
+/// scene (the one that was there ends at `now`).
+fn scene_base(scene: bool, at_use: u64, now: u64) -> Option<u64> {
+    if !scene {
+        let b = SCENE_BASE.swap(0, Relaxed);
+        if b != 0 {
+            SCENE_LAST_BASE.store(b, Relaxed);
+            SCENE_ENDED_MS.store(now, Relaxed);
+        }
+        return None;
+    }
+    let b = SCENE_BASE.load(Relaxed);
+    if b != 0 {
+        return Some(b);
+    }
+    let last = SCENE_LAST_BASE.load(Relaxed);
+    let start = if last != 0 && now.saturating_sub(SCENE_ENDED_MS.load(Relaxed)) < SCENE_JOIN_MS { last } else { at_use };
+    SCENE_BASE.store(start, Relaxed);
+    Some(start)
+}
+
+pub(crate) fn elastic_tick(card: u64, room: u64, target: u64, past: bool) -> Option<u64> {
     let base = ELASTIC_BASE.load(Relaxed);
     if base == 0 || ARENA[1].load(Relaxed) == 0 {
         return None;
@@ -1557,7 +1855,89 @@ pub(crate) fn elastic_tick(card: u64, room: u64, target: u64) -> Option<u64> {
         ELASTIC_CALM_FRAMES.fetch_add(1, Relaxed) + 1
     };
     let (used, budget) = title_use();
-    let next = elastic_next(budget, base, ELASTIC_MOST.load(Relaxed), used, refused, calm, card, room, target);
+    let mut next = elastic_next(budget, base, ELASTIC_MOST.load(Relaxed), used, refused, calm, card, room, target);
+    let mode = pool_limit();
+    if mode != PoolLimit::Off {
+        let paused = pause_held(TITLE.get().map_or(0, |t| t.pause));
+        let limit = pool_limit_mb() << 20;
+        // A limit of the player's own holds earlier, never later than the system's budget; in the
+        // game the margin under the budget too (`pool_limit_margin`).
+        let system = crate::cardmem::figures().map_or(0, |f| f.system);
+        let past = past_in_game(card, system, past, limit, pool_limit_margin());
+        let (scene, scene_known) = crate::framewarp::look_lock_by_title();
+        let holds = limit_holds(mode, past, scene, scene_known, used, CATEGORY_NOW.load(Relaxed));
+        // A scene in the "game" and "total" modes: its allowance, with the card past its limit.
+        let capping = matches!(mode, PoolLimit::Past | PoolLimit::Total) && scene_known;
+        let at_use = used.div_ceil(ELASTIC_STEP) * ELASTIC_STEP;
+        let scene_cap = scene_base(capping && scene, at_use, limit_clock_ms())
+            .filter(|_| past)
+            .map(|b| b.saturating_add(scene_allowance()));
+        let pressed = holds || scene_cap.is_some();
+        // Starved: refused frame after frame while the pool's use does not fall (a fall is the
+        // title's fit letting something go, so what it waits for comes in soon).
+        let starve = if refused > 0 && pressed && !paused {
+            if used < LIMIT_STARVE_USE.load(Relaxed) {
+                LIMIT_STARVE_USE.store(used, Relaxed);
+                LIMIT_STARVE.store(1, Relaxed);
+                1
+            } else {
+                LIMIT_STARVE.fetch_add(1, Relaxed) + 1
+            }
+        } else {
+            LIMIT_STARVE.store(0, Relaxed);
+            LIMIT_STARVE_USE.store(u64::MAX, Relaxed);
+            0
+        };
+        let starved = starve >= LIMIT_STARVE_FRAMES;
+        let lent = if starved {
+            LIMIT_STARVE.store(0, Relaxed);
+            LIMIT_STARVE_USE.store(u64::MAX, Relaxed);
+            LIMIT_LOANS.fetch_add(1, Relaxed);
+            let lent = budget.saturating_add(LIMIT_LOAN).min(ELASTIC_MOST.load(Relaxed).max(base));
+            LIMIT_LENT.store(lent, Relaxed);
+            LIMIT_LENT_FRAMES.store(LIMIT_LOAN_FRAMES, Relaxed);
+            lent
+        } else if LIMIT_LENT_FRAMES.load(Relaxed) > 0 {
+            LIMIT_LENT_FRAMES.fetch_sub(1, Relaxed);
+            LIMIT_LENT.load(Relaxed)
+        } else {
+            0
+        };
+        let limited = limit_next(next, base, used, lent, paused, holds, scene_cap);
+        let state = if paused { 2 } else if holds { 1 } else if scene_cap.is_some() { 3 } else { 0 };
+        if holds && !paused {
+            LIMIT_HELD_FRAMES.fetch_add(1, Relaxed);
+        }
+        let now = limit_clock_ms();
+        let was = LIMIT_STATE.load(Relaxed);
+        if starved || (was != state && now.saturating_sub(LIMIT_LOG_AT.load(Relaxed)) >= LIMIT_LOG_MS) {
+            LIMIT_STATE.store(state, Relaxed);
+            LIMIT_LOG_AT.store(now, Relaxed);
+            tracing::info!(
+                pool_mb = used >> 20,
+                budget_mb = limited >> 20,
+                own_mb = base >> 20,
+                card_mb = card >> 20,
+                scene,
+                past,
+                held_frames = LIMIT_HELD_FRAMES.load(Relaxed),
+                loans = LIMIT_LOANS.load(Relaxed),
+                gave_back_in_pause = LIMIT_GAVE_BACK.load(Relaxed),
+                "streamed memory limiter: {}",
+                if starved {
+                    "the title refused too long while held: lent 128 MB"
+                } else {
+                    match state {
+                        1 => "the pool held at its use",
+                        2 => "the title waits for its streaming: the pool has its own budget back",
+                        3 => "a scene with the card past its limit: the pool grows up to its allowance",
+                        _ => "free again",
+                    }
+                }
+            );
+        }
+        next = limited;
+    }
     if next == budget {
         return None;
     }
@@ -1671,6 +2051,7 @@ mod tests {
             starved: (&raw mut starved) as usize,
             peak: (&raw mut peak) as usize,
             categories: 0,
+            pause: 0,
         };
         // This isolated pool has no concurrent users and needs no title lock.
         let t = Locked(&title);
@@ -1687,6 +2068,71 @@ mod tests {
             map[4 + 3 * i] = size;
         }
         map
+    }
+
+    #[test]
+    fn the_limiter_holds_the_pool_at_its_use_past_the_budget_and_gives_the_own_back_in_the_pause() {
+        // (Sherex AMD 1.17: the cutscenes of the 13/12 benchmark.)
+        const MB: u64 = 1 << 20;
+        let base = 3977 * MB;
+        // Free of the card's limit: the elastic budget as it was, and never under the own budget.
+        assert_eq!(limit_next(base, base, 2000 * MB, 0, false, false, None), base);
+        assert_eq!(limit_next(2592 * MB, base, 2000 * MB, 0, false, false, None), base);
+        assert_eq!(limit_next(base + 64 * MB, base, 2000 * MB, 0, false, false, None), base + 64 * MB);
+        // Past the system's budget: held at the use, rounded up to a step, never under it.
+        assert_eq!(limit_next(base, base, 2000 * MB, 0, false, true, None), 2016 * MB);
+        assert_eq!(limit_next(base, base, 2016 * MB, 0, false, true, None), 2016 * MB);
+        // A loan stands over the hold while it lasts.
+        assert_eq!(limit_next(base, base, 2000 * MB, 2144 * MB, false, true, None), 2144 * MB);
+        // In the streaming pause the own budget at least, card or not.
+        assert_eq!(limit_next(2016 * MB, base, 2000 * MB, 0, true, true, None), base);
+        assert_eq!(limit_next(base + 64 * MB, base, 2000 * MB, 0, true, true, None), base + 64 * MB);
+        // The modes: the cutscenes only where the title's look lock is known, the total one also at
+        // the categories' total.
+        let cap = 2800 * MB;
+        assert!(!limit_holds(PoolLimit::Off, true, false, true, 3000 * MB, cap));
+        assert!(!limit_holds(PoolLimit::Scenes, true, false, true, 3000 * MB, cap), "the scenes mode never holds");
+        assert!(limit_holds(PoolLimit::Past, true, false, true, 0, cap));
+        assert!(!limit_holds(PoolLimit::Past, true, true, true, 0, cap), "never in a cutscene");
+        assert!(!limit_holds(PoolLimit::Past, true, false, false, 0, cap), "nor where one is not known");
+        assert!(!limit_holds(PoolLimit::Total, true, true, true, 3000 * MB, cap));
+        assert!(!limit_holds(PoolLimit::Past, false, false, true, 3000 * MB, cap));
+        assert!(limit_holds(PoolLimit::Total, false, false, true, 2800 * MB, cap));
+        assert!(!limit_holds(PoolLimit::Total, false, false, true, 2700 * MB, cap));
+        assert!(!limit_holds(PoolLimit::Total, false, false, true, 3000 * MB, 0));
+        assert_eq!(parse_pool_limit("cenas"), PoolLimit::Scenes);
+        assert_eq!(parse_pool_limit("1"), PoolLimit::Past);
+        assert_eq!(parse_pool_limit(" Total "), PoolLimit::Total);
+        assert_eq!(parse_pool_limit("0"), PoolLimit::Off);
+        // In the game the pool is held from the margin under the system's budget on.
+        let system = 6950 * MB;
+        assert!(past_in_game(6600 * MB, system, false, 0, 384 * MB), "6.6 GB with 384 MB of margin: held");
+        assert!(!past_in_game(6500 * MB, system, false, 0, 384 * MB), "6.5 GB: free");
+        assert!(past_in_game(6500 * MB, system, false, 6400 * MB, 0), "the player's own limit");
+        assert!(!past_in_game(6900 * MB, 0, false, 0, 384 * MB), "no system figure: the margin waits");
+        assert!(past_in_game(1, 0, true, 0, 0), "past the system's budget");
+        // A scene with the card past its limit: up to its allowance past the scene's base, never
+        // under the use, the own budget in the pause.
+        let cap = Some(2800 * MB + 512 * MB);
+        assert_eq!(limit_next(base, base, 2800 * MB, 0, false, false, cap), 3312 * MB);
+        assert_eq!(limit_next(base, base, 3500 * MB, 0, false, false, cap), 3520 * MB);
+        assert_eq!(limit_next(2016 * MB, base, 3500 * MB, 0, true, false, cap), base);
+        // Scenes close together share one base; one long after starts anew.
+        assert_eq!(scene_base(true, 2000 * MB, 0), Some(2000 * MB));
+        assert_eq!(scene_base(true, 2500 * MB, 100), Some(2000 * MB), "kept while it lasts");
+        assert_eq!(scene_base(false, 2500 * MB, 200), None);
+        assert_eq!(scene_base(true, 3000 * MB, 5_000), Some(2000 * MB), "less than 10 s after: the same");
+        assert_eq!(scene_base(false, 3000 * MB, 6_000), None);
+        assert_eq!(scene_base(true, 3000 * MB, 30_000), Some(3000 * MB), "long after: anew");
+        assert_eq!(scene_base(false, 3000 * MB, 31_000), None);
+        // The pause byte: bit 1 only, nothing where it is not known.
+        let mut pause = 0u8;
+        assert!(!pause_held(0));
+        assert!(!pause_held((&raw const pause) as usize));
+        pause = 1;
+        assert!(!pause_held((&raw const pause) as usize));
+        pause = 3;
+        assert!(pause_held((&raw const pause) as usize));
     }
 
     #[test]
@@ -1901,16 +2347,28 @@ mod tests {
     #[test]
     fn auto_category_target_only_lowers_small_cards_without_an_asked_budget() {
         const MIB: u64 = 1 << 20;
-        assert_eq!(auto_category_target(2000 * MIB, 8 << 30, 8 << 30), 2000 * MIB);
-        assert_eq!(auto_category_target(2000 * MIB, 16 << 30, 16 << 30), 2000 * MIB);
-        assert_eq!(auto_category_target(0, 8 << 30, 8 << 30), ((8 << 30) / 3) & !0xFFFF);
-        assert_eq!(auto_category_target(0, 6 << 30, 8 << 30), 2 << 30);
-        assert_eq!(auto_category_target(0, 8 << 30, 16 << 30), 0);
-        assert_eq!(auto_category_target(0, 4 << 30, 16 << 30), 0);
-        assert_eq!(auto_category_target(0, 10 << 30, 10 << 30), 0);
-        assert_eq!(auto_category_target(0, 16 << 30, 16 << 30), 0);
-        assert_eq!(auto_category_target(0, 0, 0), 0);
-        assert_eq!(auto_category_target(0, 8 << 30, 0), 0);
+        assert_eq!(auto_category_target(2000 * MIB, 8 << 30, 8 << 30, false), 2000 * MIB);
+        assert_eq!(auto_category_target(2000 * MIB, 16 << 30, 16 << 30, false), 2000 * MIB);
+        assert_eq!(auto_category_target(0, 8 << 30, 8 << 30, false), ((8 << 30) / 3) & !0xFFFF);
+        assert_eq!(auto_category_target(0, 6 << 30, 8 << 30, false), 2 << 30);
+        assert_eq!(auto_category_target(0, 8 << 30, 16 << 30, false), 0);
+        assert_eq!(auto_category_target(0, 4 << 30, 16 << 30, false), 0);
+        assert_eq!(auto_category_target(0, 10 << 30, 10 << 30, false), 0);
+        assert_eq!(auto_category_target(0, 16 << 30, 16 << 30, false), 0);
+        assert_eq!(auto_category_target(0, 0, 0, false), 0);
+        assert_eq!(auto_category_target(0, 8 << 30, 0, false), 0);
+    }
+
+    #[test]
+    fn auto_category_target_on_nvidia_under_wine_is_a_third_at_most_3000_mb() {
+        const MIB: u64 = 1 << 20;
+        // An asked-for target still stands.
+        assert_eq!(auto_category_target(5000 * MIB, 10 << 30, 12 << 30, true), 5000 * MIB);
+        // Any card size: a third, at most 3000 MB.
+        assert_eq!(auto_category_target(0, 10302 * MIB, 12 << 30, true), 3000 * MIB);
+        assert_eq!(auto_category_target(0, 22 << 30, 24 << 30, true), 3000 * MIB);
+        assert_eq!(auto_category_target(0, 7 << 30, 8 << 30, true), ((7 << 30) / 3) & !0xFFFF);
+        assert_eq!(auto_category_target(0, 0, 0, true), 0);
     }
 
     static TEST_SERIAL: Mutex<()> = Mutex::new(());
@@ -1955,6 +2413,7 @@ mod tests {
                     starved: TEST_STARVED.as_ptr() as usize,
                     peak: TEST_PEAK.as_ptr() as usize,
                     categories: TEST_CATEGORIES[0].as_ptr() as usize,
+                    pause: 0,
                 },
                 |_, _| false,
                 None,

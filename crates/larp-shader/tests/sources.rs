@@ -49,6 +49,8 @@ fn sources_holds_every_source_but_the_data_entries_once() {
                 !listed,
                 "{name}: data entries are not the translator's sources"
             );
+        } else if name == "emit/vodka_compat.rs" {
+            // Sherex AMD: the VODKA engine's names for this translator, outside the translation key on purpose.
         } else {
             code += 1;
             if !listed {

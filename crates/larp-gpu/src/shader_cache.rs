@@ -184,6 +184,21 @@ fn sherex_key_source(source: &str) -> std::borrow::Cow<'_, str> {
     std::borrow::Cow::Owned(out)
 }
 
+// sherex-key-skip: begin
+// The warm pipeline manifest (VODKA 0.7.0, `manifest::identity`; Sherex AMD: not the translation key,
+// the larp AMD translator has no kill policy by Radeon generation).
+pub(crate) fn hash_amd_settings(hash: &mut blake3::Hasher) {
+    if larp_shader::emit::host_is_amd() {
+        hash.update(b"amd");
+        if let Some(value) = larp_shader::emit::kills_go_on_key() {
+            hash.update(b"LARP_KILLS_GO_ON=");
+            hash.update(value.as_bytes());
+            hash.update(&[0]);
+        }
+    }
+}
+// sherex-key-skip: end
+
 // sherex-key-skip: end
 fn build() -> &'static [u8; 32] {
     static BUILD: OnceLock<[u8; 32]> = OnceLock::new();
@@ -239,6 +254,13 @@ fn build() -> &'static [u8; 32] {
         if let Some(value) = std::env::var_os("LARP_COHERENT_VIEWS") {
             hash.update(value.as_encoded_bytes());
         }
+// sherex-key-skip: begin
+        // Sherex AMD 1.17: the hardware reciprocal (`larp_shader::emit::fast_rcp`), in the key only
+        // when on: a run without it keeps the translations it had.
+        if larp_shader::emit::fast_rcp() {
+            hash.update(b"LARP_FAST_RCP=1");
+        }
+// sherex-key-skip: end
         // So are the switches a translation reads: without them here a
         // run with a translator switch set is served the translations an
         // earlier run of the same executable cached with the switch unset.
