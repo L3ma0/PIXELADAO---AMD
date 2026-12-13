@@ -2376,6 +2376,23 @@ select:disabled {
   color: var(--fg-muted);
 }
 .clean-card { max-width: 560px; }
+/* Sherex AMD 2.0.28: the special thanks shown when the launcher opens. */
+.thanks-card { max-width: 560px; }
+.thanks-lead { margin: 0 0 12px; font-size: 13.5px; color: var(--fg-muted); line-height: 1.5; }
+.thanks-names {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--raise);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 14px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.thanks-names li { overflow-wrap: anywhere; }
+.thanks-all { margin: 0; font-size: 13.5px; line-height: 1.5; }
 .clean-lead { margin: 0 0 12px; font-size: 13px; color: var(--fg-muted); line-height: 1.5; }
 .clean-list {
   margin: 0 0 16px;

@@ -4635,6 +4635,9 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'close-clean':
       toggleClean(false)
       break
+    case 'close-thanks':
+      toggleThanks(false)
+      break
     case 'clean-run':
       await runClean()
       break
@@ -4929,7 +4932,7 @@ function drawVersions(): void {
   const panel = el('versions-panel')
   if (!panel) return
   panel.hidden = !versionsOpen
-  document.documentElement.classList.toggle('ver-modal-open', versionsOpen)
+  document.documentElement.classList.toggle('ver-modal-open', versionsOpen || cleanOpen || thanksOpen)
   if (!versionsOpen) return
   const edition = boot?.appEdition || 'amd'
   const busy = isBusyProcess() || runtimeBusy || updateInstalling
@@ -5062,6 +5065,58 @@ function drawVersions(): void {
   drawVersionsProgress()
 }
 
+/** Sherex AMD 2.0.28: the special thanks, shown each time the launcher opens (a click, Esc or the
+ *  button closes it). */
+const THANKS_NAMES = [
+  'Sn0w',
+  'Augusto',
+  'itsmoonzz',
+  'omega77',
+  'correa',
+  'gabrielposser',
+  'bilurosachoque',
+  'khimero',
+  'lopes',
+  'lussindo',
+  'iagofrança',
+  'hardzerahgames',
+]
+let thanksOpen = false
+
+function toggleThanks(open = !thanksOpen): void {
+  thanksOpen = open
+  if (open) closeVerPop()
+  drawThanks()
+}
+
+function drawThanks(): void {
+  const panel = el('thanks-panel')
+  if (!panel) return
+  panel.hidden = !thanksOpen
+  document.documentElement.classList.toggle('ver-modal-open', cleanOpen || versionsOpen || thanksOpen)
+  if (!thanksOpen) return
+  panel.innerHTML = `
+    <div class="ver-modal-backdrop" data-action="close-thanks"></div>
+    <section class="ver-modal-card thanks-card" role="dialog" aria-modal="true" aria-labelledby="thanks-title">
+      <header class="ver-modal-head">
+        <div>
+          <h2 id="thanks-title">Agradecimentos especiais</h2>
+        </div>
+        <button type="button" class="ver-modal-close" data-action="close-thanks" aria-label="Fechar">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+      <div class="ver-modal-body">
+        <p class="thanks-lead">O Sherex AMD ${esc(boot?.appVersion ? `v${boot.appVersion}` : '')} só chegou aqui com a ajuda de:</p>
+        <ul class="thanks-names">${THANKS_NAMES.map(name => `<li>${esc(name)}</li>`).join('')}</ul>
+        <p class="thanks-all">E a todos os viewers que acompanharam as lives, testaram e mandaram logs: muito obrigado!</p>
+        <div class="clean-actions">
+          <button type="button" class="btn primary" data-action="close-thanks">Bora jogar</button>
+        </div>
+      </div>
+    </section>`
+}
+
 /** Sherex AMD: "Limpeza total": every Sherex folder removed in one go, for a clean download. */
 function toggleClean(open = !cleanOpen): void {
   cleanOpen = open
@@ -5098,7 +5153,7 @@ function drawClean(): void {
   const panel = el('clean-panel')
   if (!panel) return
   panel.hidden = !cleanOpen
-  document.documentElement.classList.toggle('ver-modal-open', cleanOpen || versionsOpen)
+  document.documentElement.classList.toggle('ver-modal-open', cleanOpen || versionsOpen || thanksOpen)
   if (!cleanOpen) return
   const busy = isBusyProcess() || runtimeBusy || updateInstalling
   const items = [
@@ -5322,6 +5377,7 @@ function wireEvents(): void {
     if (event.key !== 'Escape') return
     if (versionsOpen) void toggleVersions(false)
     if (cleanOpen && !cleanBusy) toggleClean(false)
+    if (thanksOpen) toggleThanks(false)
     closeVerPop()
   })
   app.addEventListener('click', async event => {
@@ -5335,7 +5391,8 @@ function wireEvents(): void {
     if (target.classList.contains('ver-modal-backdrop')) {
       if (target.closest('#clean-panel')) {
         if (!cleanBusy) toggleClean(false)
-      } else await toggleVersions(false)
+      } else if (target.closest('#thanks-panel')) toggleThanks(false)
+      else await toggleVersions(false)
       return
     }
     if (!target.closest('#rail-update')) closeVerPop()
@@ -5945,6 +6002,7 @@ function mountShell(): void {
 
       <div class="ver-modal" id="versions-panel" data-no-i18n hidden></div>
       <div class="ver-modal" id="clean-panel" data-no-i18n hidden></div>
+      <div class="ver-modal" id="thanks-panel" data-no-i18n hidden></div>
 
       <footer class="actionbar">
         <button type="button" class="foot-status" data-action="rail-status" title="Show details">
@@ -6068,6 +6126,8 @@ async function main(): Promise<void> {
   void refreshReady()
   void refreshSettings()
   void refreshBindings()
+  // Sherex AMD 2.0.28: the special thanks, each time the launcher opens.
+  toggleThanks(true)
   void checkPackageMissing()
     .then(() => checkCacheEpoch())
     .then(() => checkPagefile())

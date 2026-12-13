@@ -44,6 +44,8 @@ O foco: **a VRAM não estourar nem nas cutscenes**, porque depois que estoura o 
   rádio mudaram para `plugins\lafy-custom-radio\`; o launcher leva as suas músicas, links e configurações da pasta antiga sozinho.
 - **Launcher**: uma janela só (configurações que não somem), aviso dos controles, opção do controle de PlayStation, presets por placa (até a
   RX 9070 XT e placas de 4 GB), núcleo NVIDIA, checagem da memória virtual, mod menu que vem com a atualização e console com o nível de cada linha.
+- **Agradecimentos especiais** na abertura do launcher: Sn0w, Augusto, itsmoonzz, omega77, correa, gabrielposser, bilurosachoque,
+  khimero, lopes, lussindo, iagofrança, hardzerahgames e todos os viewers das lives.
 - **Logs**: leitores de disco com prioridade ajustável (`LARP_DSTORAGE_PRIORITY`) e uma linha com a memória do ray tracing.
 - **Ainda em aberto**: em cutscenes longas numa missão pesada o fps ainda cai um pouco (12–13 contra 14 fora delas na RX 6600).
 
