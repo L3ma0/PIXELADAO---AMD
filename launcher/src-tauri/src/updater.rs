@@ -165,6 +165,8 @@ fn prune_owned(install_dir: &Path, keep: &std::collections::HashSet<String>) -> 
 
 /// Sherex AMD 1.17: the files of [`LATE_DIRS`] that the install's [`MANIFEST`] lists and the disk
 /// does not have (an update applied by a launcher of 1.16.28 or older), as the manifest writes them.
+/// Sherex AMD 2.0.28: and the NVIDIA core (`vodka-nvidia.exe`, `shader-replace-nvidia\`), which that
+/// launcher did not extract either: without it an NVIDIA card runs the AMD core.
 pub fn missing_package_files() -> Vec<String> {
     std::env::current_exe()
         .ok()
@@ -181,6 +183,8 @@ fn missing_in(install_dir: &Path) -> Vec<String> {
         .filter(|l| {
             let top = l.split(['/', '\\']).next().unwrap_or("");
             LATE_DIRS.iter().any(|late| top.eq_ignore_ascii_case(late))
+                || top.eq_ignore_ascii_case(crate::process::NVIDIA_EXE)
+                || top.eq_ignore_ascii_case(crate::process::NVIDIA_SHADERS)
         })
         .filter(|l| !install_dir.join(l).is_file())
         .map(str::to_owned)
@@ -1328,12 +1332,20 @@ mod tests {
         let root = dir.path();
         fs::write(
             root.join(MANIFEST),
-            "# list\nvodka.exe\nkerosene/bin/xinput1_4.dll\nkerosene/mods/Kerosene.asi\nlafy/vise_core.dll\nfsr/x.dll\n",
+            "# list\nvodka.exe\nkerosene/bin/xinput1_4.dll\nkerosene/mods/Kerosene.asi\nlafy/vise_core.dll\nfsr/x.dll\nvodka-nvidia.exe\nshader-replace-nvidia/a.bin\n",
         )
         .unwrap();
         fs::create_dir_all(root.join("kerosene/mods")).unwrap();
         fs::write(root.join("kerosene/mods/Kerosene.asi"), b"K").unwrap();
-        assert_eq!(missing_in(root), vec!["kerosene/bin/xinput1_4.dll".to_owned(), "lafy/vise_core.dll".to_owned()]);
+        assert_eq!(
+            missing_in(root),
+            vec![
+                "kerosene/bin/xinput1_4.dll".to_owned(),
+                "lafy/vise_core.dll".to_owned(),
+                "vodka-nvidia.exe".to_owned(),
+                "shader-replace-nvidia/a.bin".to_owned()
+            ]
+        );
         assert!(missing_in(&root.join("nada")).is_empty());
     }
 

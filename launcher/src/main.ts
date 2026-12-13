@@ -1859,9 +1859,9 @@ async function checkPackageMissing(): Promise<void> {
     return
   }
   if (!missing.length || notice) return
-  const folders = [...new Set(missing.map(p => p.split(/[\\/]/)[0].toLowerCase()))].join(' e ')
+  const folders = [...new Set(missing.map(p => p.split(/[\\/]/)[0].toLowerCase()))].join(', ')
   setNotice(
-    `A atualização anterior pelo launcher não trouxe ${missing.length} arquivo(s) da pasta ${folders} (o menu Kerosene e o Lafy Music precisam deles). Clique em "Completar instalação" para baixar de novo esta versão (v${boot?.appVersion ?? ''}) e pôr o que falta; as configurações e o save ficam.`,
+    `A atualização pelo launcher antigo não trouxe ${missing.length} arquivo(s) desta versão (${folders}: o menu Kerosene, o Lafy Music, a lista de pipelines e o núcleo NVIDIA precisam deles). Clique em "Completar instalação" para baixar de novo esta versão (v${boot?.appVersion ?? ''}) e pôr o que falta; as configurações e o save ficam.`,
     true,
     [{ label: 'Completar instalação', action: 'repair-package', primary: true }],
   )
@@ -1882,6 +1882,8 @@ async function checkCacheEpoch(): Promise<void> {
     return
   }
   if (!check.oldEpoch) return
+  // Sherex AMD 2.0.28: another start notice (the package's missing files) goes first; this one asks at the next start.
+  if (notice) return
   if (!check.hasCache) {
     config.launch.cacheEpoch = check.epoch
     await saveConfig()
