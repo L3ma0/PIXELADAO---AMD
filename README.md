@@ -23,31 +23,52 @@ Feito e jogado numa **RX 6600 8 GB** (Ryzen 5 5600G, 16 GB de RAM, Windows 11, s
 
 ## Novo na 2.0.28
 
-Testada numa RX 6600 8 GB + Ryzen 5 5600G + 16 GB (testes 39–55, com live), no benchmark de Vice City e numa missão pesada (o hospital).
-O foco: **a VRAM não estourar nem nas cutscenes**, porque depois que estoura o Windows joga parte da placa na RAM e o fps não volta.
+Testada numa RX 6600 8 GB + Ryzen 5 5600G + 16 GB (testes 39 a 55, com live), no benchmark de Vice City e numa missão pesada (o hospital).
+O foco: **a VRAM não estourar, nem nas cutscenes**. Quando ela estoura, o Windows joga parte da memória da placa na RAM e o fps não volta
+até fechar o jogo.
 
+> **Primeira abertura depois de atualizar:** o motor e o tradutor são novos, então o cache antigo não serve. O launcher pede o seu OK,
+> **apaga o cache de shaders e pipelines e prepara os shaders de novo** (alguns minutos, uma vez só). Saves, configurações e F10 ficam.
+
+### Motor
 - **Base VODKA 0.7.0** (antes 0.6.3), com o tradutor de shaders do larp AMD e os shaders de substituição de sempre.
-- **A VRAM segura antes do limite**: no jogo, o streaming para **384 MB antes** do limite do Windows (o padrão "Automático" de
-  **"Segurar a VRAM"** agora faz cutscenes + jogo em placa de 8 GB ou menos). Nas cutscenes o motor abre espaço sem cortar a cena (a cena
-  cresce no máximo 256 MB) e o streaming da cidade cai na hora que a cena começa. A RAM parada do motor volta ao Windows.
-- **Ajuste automático de detalhe** (novo, aba Gráficos; `LARP_DETAIL_GOVERNOR`): perto do limite da placa, baixa sozinho a distância de
-  detalhe dos objetos (0,75, depois 0,5) e, se precisar, a textura um nível, **antes** de estourar; com folga, devolve um degrau por vez.
-  Nas cutscenes age na hora (detalhe 0,25 e textura dois níveis abaixo) e volta quando a cena acaba. As suas opções do F10 não mudam no
-  arquivo. Automático: ligado em placa de 8 GB ou menos.
-- **Preparação dos shaders leve**: grava cada pipeline e solta (antes chegava a segurar 20 GB num PC de 16).
-- **Lista de pipelines no pacote**: a primeira preparação de quem instala já faz os ~112 mil pipelines do jogo; com "Enviar logs" ligado,
-  os pipelines novos de cada partida vão junto do log.
-- **Cache limpo na atualização**: motor e tradutor novos, então o cache antigo não serve. Ao atualizar, o launcher pergunta antes e, com o
-  seu OK, **apaga o cache de shaders e pipelines e prepara os shaders de novo** na abertura seguinte (alguns minutos). Quem já está na
-  2.0.28 vindo de uma versão anterior recebe a mesma pergunta uma vez. Saves, configurações e F10 ficam.
-- **Lafy Music 1.3.4** ([dukezaummm/Lafy-Music](https://github.com/dukezaummm/Lafy-Music), rádio no carro, opção na aba Game): os dados da
-  rádio mudaram para `plugins\lafy-custom-radio\`; o launcher leva as suas músicas, links e configurações da pasta antiga sozinho.
-- **Launcher**: uma janela só (configurações que não somem), aviso dos controles, opção do controle de PlayStation, presets por placa (até a
-  RX 9070 XT e placas de 4 GB), núcleo NVIDIA, checagem da memória virtual, mod menu que vem com a atualização e console com o nível de cada linha.
-- **Agradecimentos especiais** na abertura do launcher: Sn0w, Augusto, itsmoonzz, omega77, correa, gabrielposser, bilurosachoque,
-  khimero, lopes, lussindo, iagofrança, hardzerahgames e todos os viewers das lives.
-- **Logs**: leitores de disco com prioridade ajustável (`LARP_DSTORAGE_PRIORITY`) e uma linha com a memória do ray tracing.
-- **Ainda em aberto**: em cutscenes longas numa missão pesada o fps ainda cai um pouco (12–13 contra 14 fora delas na RX 6600).
+- **A VRAM segura antes do limite**: no jogo, o streaming para **384 MB antes** do limite que o Windows dá ao jogo. Nas cutscenes, o motor
+  abre espaço sem cortar a cena (ela cresce no máximo 256 MB), e o streaming da cidade cai na hora em que a cena começa. A RAM que o motor
+  não usa mais volta para o Windows.
+- **Ajuste automático de detalhe** (novo): perto do limite da placa, baixa sozinho a distância de detalhe dos objetos (0,75, depois 0,5) e,
+  se precisar, a textura um nível, **antes** de estourar. Quando sobra espaço, devolve um degrau de cada vez. Nas cutscenes age na hora
+  (detalhe 0,25 e textura dois níveis abaixo) e volta quando a cena acaba. As suas opções do F10 não mudam no arquivo.
+- **Preparação dos shaders mais leve**: grava cada pipeline e já solta (antes chegava a segurar 20 GB de memória num PC de 16).
+- **Lista de pipelines no pacote**: a primeira preparação de quem instala já faz os ~112 mil pipelines do jogo, menos travadas na primeira
+  partida.
+- Leitores de disco com prioridade ajustável (`LARP_DSTORAGE_PRIORITY`) e uma linha com a memória do ray tracing no log.
+
+### Launcher
+- **Segurar a VRAM** (aba Gráficos, novo): Automático (em placa de 8 GB ou menos segura nas cutscenes e no jogo), Só nas cutscenes, Cutscenes +
+  segurar no jogo, Bloqueio total no jogo ou Desligado, com o limite em MB ajustável.
+- **Ajuste automático de detalhe** (aba Gráficos): Automático (ligado em placa de 8 GB ou menos), Ligado ou Desligado.
+- **Lafy Music 1.3.4 incluída** (rádio no carro: a sua pasta de músicas, links do YouTube ou o Spotify), opção na aba Game, desligada por
+  padrão. Tem uma página própria no launcher (pasta das músicas, links, fonte inicial). No carro: segure a seta para a esquerda e escolha
+  Lafy Music (F8 liga e desliga). Com Kerosene e Lafy ligados juntos, os dois funcionam. Créditos: [dukezaummm/Lafy-Music](https://github.com/dukezaummm/Lafy-Music),
+  baseada no GTA 6 Custom Radio Station de kunaiss e no GTA6-FM de mastersword64; roda no VISE de letilav0 (MIT).
+- **Presets por placa**, das placas de 4 GB (RX 6500 XT, RX 5500 XT, GTX 1650) até as de topo (RX 6950 XT, RX 7900, RX 9070 XT, RTX 4090).
+  Em placa de 4 a 6 GB o FSR fica no 3.1.
+- **Placas NVIDIA**: o pacote traz um núcleo NVIDIA, e o launcher escolhe sozinho o motor certo para a placa.
+- **Controle de PlayStation**: escolha como o DualShock 4 / DualSense entra (Automático, Direto ou pelo DS4Windows/Steam).
+- **Atualização com confirmação**: antes de atualizar, o launcher avisa que vai limpar o cache e preparar os shaders, e só segue com o seu OK.
+  A atualização agora traz também as pastas que as versões antigas deixavam de fora (Kerosene, Lafy e a lista de pipelines).
+- **Memória virtual**: em PC com 16 GB de RAM ou menos, o launcher confere o arquivo de paginação e oferece o conserto (28 GB fixo no SSD).
+- **Uma janela só**: abrir o launcher de novo traz a janela que já está aberta, e as configurações não somem mais.
+- Aviso das teclas que só valem com "Teclado e mouse no jogo" ligado, console com o nível de cada linha (aviso em amarelo, erro em vermelho)
+  e agradecimentos especiais na abertura.
+- **Enviar logs** ligado também manda os pipelines novos de cada partida junto do log.
+
+### Ainda em aberto
+- Em cutscenes longas de missão pesada o fps ainda cai um pouco (12,6 contra 14,3 fora delas na RX 6600, no hospital).
+
+### Agradecimentos especiais
+Sn0w, Augusto, itsmoonzz, omega77, correa, gabrielposser, bilurosachoque, khimero, lopes, lussindo, iagofrança, hardzerahgames e todos os
+viewers das lives.
 
 ## Novo na 1.16.28
 
