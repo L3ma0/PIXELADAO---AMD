@@ -257,6 +257,12 @@ export const launchFields: LaunchFieldMeta[] = [
     control: 'toggle',
   },
   {
+    key: 'trueKeys',
+    label: 'Teclado nativo (TrueKeys)',
+    description: 'Controles de teclado e mouse de verdade (TrueKeys 0.4.4, de FiveNine, GPL-3.0): cada tecla faz a ação do próprio jogo para o que você está fazendo (a pé, carro, avião, barco, menus, mapa, roda de armas, celular), o mouse mexe a câmera do jogo sem atraso e os botões na tela viram teclas. Ligado, o teclado e mouse do motor fica desligado. As teclas ficam em truekeys.ini na pasta do jogo (o arquivo se explica; mudanças valem em até 1 s com o jogo aberto). Só para a versão do jogo que ele suporta; desligar devolve o arquivo original do jogo.',
+    control: 'toggle',
+  },
+  {
     key: 'exclusiveFullscreen',
     label: 'Tela cheia exclusiva (AMD Super Resolution)',
     description: 'A tela passa para a resolução do jogo, como o Radeon Super Resolution (RSR) do Adrenalin precisa: ligue o RSR no Adrenalin e escolha no jogo uma resolução menor que a do monitor, e o driver amplia a imagem. Em tela sem bordas o RSR não aparece. Alt+Enter sai e volta. Em teste: se a tela ficar preta, desligue.',
@@ -275,8 +281,8 @@ export const launchFields: LaunchFieldMeta[] = [
   },
   {
     key: 'rtOff',
-    label: 'Desativar ray tracing (experimental)',
-    description: 'EXPERIMENTAL: desliga o ray tracing no jogo inteiro. O motor não monta as estruturas de raios e libera de 600 a 960 MB da placa, o que dá mais FPS em placas de 8 GB. As opções de ray tracing do F10 vão para o mínimo, e a luz e as sombras ficam bem mais simples. Na 1.15.28 algumas placas AMD travaram com isso; a 1.16.28 traz um conserto que rodou sem travar numa RX 6600, mas ainda em teste. Se a tela congelar ou o jogo cair, reinicie o PC e desligue esta opção. Vem desligada, e ao religar o ray tracing as suas configurações de antes voltam. Vale na próxima vez que o jogo abrir.',
+    label: 'Desativar ray tracing (não recomendado)',
+    description: 'NÃO RECOMENDADO. Desliga o ray tracing no jogo inteiro: o motor não monta as estruturas de raios e libera de 600 a 960 MB da placa. Mas a luz deste jogo depende do ray tracing: sem ele a luz indireta estoura, vidros ficam pretos e as sombras de objetos que se mexem somem (é o "fica bugado" que muita gente viu). A iluminação própria do Sherex, leve e sem ray tracing, está em desenvolvimento. Se a tela congelar ou o jogo cair, reinicie o PC e desligue esta opção. Ao religar o ray tracing as suas configurações de antes voltam. Vale na próxima vez que o jogo abrir.',
     control: 'toggle',
   },
   {
@@ -354,9 +360,39 @@ export const launchFields: LaunchFieldMeta[] = [
     unit: 'MB',
   },
   {
+    key: 'aliasWrittenApart',
+    label: 'Corrigir quadrados pretos e blocos coloridos',
+    description: 'Ligado (padrão): duas texturas que o jogo escreve, de formatos diferentes, não dividem mais memória da placa. É o que fazia aparecer quadrados pretos em volta do personagem à noite, sombras em blocos e blocos verdes e vermelhos no vidro e nas lanternas dos carros, com a "Economia de VRAM" ligada. Pode usar um pouco mais de VRAM: se o fps cair com ele, desligue e conte para a gente. Vale na próxima vez que o jogo abrir.',
+    control: 'toggle',
+  },
+  {
+    key: 'smoother',
+    label: 'Suavizador de memória (partidas longas)',
+    description: 'Ligado (padrão): depois de 20 min de jogo, com a placa perto do limite ou pouca RAM livre, solta mais cedo as áreas de envio e as reservas da placa paradas, em vez de esperar o jogo pedir. Do Moon. Vale na próxima vez que o jogo abrir.',
+    control: 'toggle',
+  },
+  {
+    key: 'vramRecover',
+    label: 'Recuperar VRAM (experimental)',
+    description: 'Desligado (padrão). Quando o Windows joga memória da placa para a RAM (o fps cai e não volta), tenta trazer de volta assim que sobra espaço, uma vez a cada 2 min: um engasgo curto de cada vez. No teste da RX 6600 não trouxe nada de volta; fica para quem quiser testar e mandar o log.',
+    control: 'toggle',
+  },
+  {
     key: 'waterFix',
     label: 'Corrigir brilhos na água e no vidro',
     description: 'Em placas com menos de 10 GB: tira as manchas verdes e os brilhos coloridos na água, nos vidros e nos carros, mas usa cerca de 800 MB a mais da placa (o alias pool vai de 512 MB para ~1,3 GB). Em placas de 8 GB a VRAM fica no limite: o jogo baixa sozinho a qualidade das texturas mais distantes para caber, e pode engasgar um pouco mais. Não faz nada com "Economia de VRAM" ligada, nem em placas de 10 GB ou mais (lá a correção já vem ligada). Vale na próxima vez que o jogo abrir.',
+    control: 'toggle',
+  },
+  {
+    key: 'pauseEase',
+    label: 'Folga do streaming depois da pausa',
+    description: 'Ligado (padrão): por 1,5 s depois de sair da pausa o streaming do jogo ainda usa todo o espaço dele, e o cenário volta sem texturas atrasadas. Desligado: como antes. Do Moon.',
+    control: 'toggle',
+  },
+  {
+    key: 'rtHoldOnce',
+    label: 'Segurar o ray tracing só ao entrar no mundo',
+    description: 'Ligado (padrão): o ray tracing fica segurado só nos primeiros quadros ao entrar no mundo (as AMD travavam ali), não depois de cada tela de loading, que deixava o mundo sem a luz do ray tracing por alguns segundos (vidro preto, luz piscando). Desligado: como antes. Do Moon.',
     control: 'toggle',
   },
   {
@@ -515,6 +551,9 @@ export const graphicsTabFields: string[] = [
   'vramHold',
   'detailGovernor',
   'vramHoldMb',
+  'aliasWrittenApart',
+  'smoother',
+  'vramRecover',
   'waterFix',
   'rtOff',
   'frame_rate',
@@ -524,7 +563,7 @@ export const graphicsTabFields: string[] = [
 ]
 
 /** DualSense options shown on the Controls page (Sherex AMD: with the controller/keyboard switch first). */
-export const dualsenseFields: string[] = ['keyboardMouse', 'prompts', 'psPad', 'dsTriggers', 'dsTriggerStrength', 'dsLightbar', 'dsHaptics']
+export const dualsenseFields: string[] = ['keyboardMouse', 'trueKeys', 'prompts', 'psPad', 'dsTriggers', 'dsTriggerStrength', 'dsLightbar', 'dsHaptics']
 
 /** Post-processing & screen effect toggles shown under Graphics.
  *  Sherex AMD: the others (depth of field, vignettes, dark edges, heat haze) depend on VODKA's own
@@ -553,6 +592,8 @@ export const advancedEngineFields: string[] = [
   'deferLists',
   'asyncCompute',
   'rtHoldFrames',
+  'rtHoldOnce',
+  'pauseEase',
   'lazyPipelines',
   'subrenderWorkers',
   'mipBias',

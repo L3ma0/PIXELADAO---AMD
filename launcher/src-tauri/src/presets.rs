@@ -155,6 +155,9 @@ const MEDIO: &[(&str, &str)] = &[
     // uglier and gave nothing, 11-12/12): base 30 -> 60 shown. Not on 4-6 GB cards (its memory).
     ("frame_generation", "2x"),
     ("frame_generator", "xess"),
+    // Sherex AMD 2.1.28: lens flares at a sixteenth of the screen: lights look sharper (a player's
+    // report of 14/12) and the pass costs less.
+    ("lens_flares_screen_res_div_exponent", "4"),
 ];
 
 /// Cards under 8 GB or older ones (RX 5000, RX 400/500, RX 6500 XT): everything low, the upscaler
@@ -170,7 +173,8 @@ const BAIXO: &[(&str, &str)] = &[
     ("reflection_quality", "low"),
     ("volumetrics_quality", "low"),
     ("water_quality", "low"),
-    ("alpha_transmission", "low"),
+    // Sherex AMD 2.1.28: "low" made the skin look like a rag doll (a player's report of 14/12).
+    ("alpha_transmission", "medium"),
     ("decal_quality", "low"),
     ("deepsurface_quality", "low"),
     ("grass_lod", "0.25"),
@@ -182,6 +186,9 @@ const BAIXO: &[(&str, &str)] = &[
     ("bvh_quality", "low"),
     ("depth_of_field", "off"),
     ("reflex", "off"),
+    // Sherex AMD 2.1.28: lens flares at a sixteenth of the screen: lights look sharper (a player's
+    // report of 14/12) and the pass costs less.
+    ("lens_flares_screen_res_div_exponent", "4"),
 ];
 
 /// Sherex AMD 1.17: what a card is beside its memory.
@@ -222,7 +229,8 @@ const MINIMO: &[(&str, &str)] = &[
     ("reflection_quality", "low"),
     ("volumetrics_quality", "low"),
     ("water_quality", "low"),
-    ("alpha_transmission", "low"),
+    // Sherex AMD 2.1.28: "low" made the skin look like a rag doll (a player's report of 14/12).
+    ("alpha_transmission", "medium"),
     ("decal_quality", "low"),
     ("deepsurface_quality", "low"),
     ("grass_lod", "0.25"),
@@ -234,6 +242,9 @@ const MINIMO: &[(&str, &str)] = &[
     ("bvh_quality", "low"),
     ("depth_of_field", "off"),
     ("reflex", "off"),
+    // Sherex AMD 2.1.28: lens flares at a sixteenth of the screen: lights look sharper (a player's
+    // report of 14/12) and the pass costs less.
+    ("lens_flares_screen_res_div_exponent", "4"),
 ];
 
 /// The preset for a card with `vram` bytes of its own memory (0: unknown) named `gpu`.

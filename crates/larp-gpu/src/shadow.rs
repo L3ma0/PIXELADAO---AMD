@@ -44,7 +44,7 @@
 //! indexed heaps keep what their first use copied.
 
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 
 use windows::Win32::Graphics::Direct3D12::{D3D12_CPU_PAGE_PROPERTY_WRITE_BACK, D3D12_HEAP_DESC, D3D12_HEAP_FLAG_ALLOW_ONLY_BUFFERS, D3D12_HEAP_PROPERTIES, D3D12_HEAP_TYPE_CUSTOM, D3D12_MEMORY_POOL_L0, D3D12_RESOURCE_DESC, D3D12_RESOURCE_DIMENSION_BUFFER, D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS, D3D12_RESOURCE_STATE_COMMON, D3D12_TEXTURE_LAYOUT_ROW_MAJOR, ID3D12Heap, ID3D12Resource};
@@ -122,6 +122,12 @@ pub(crate) struct Shadow {
     /// The frame a title buffer's copy was last asked for in (for the
     /// count of small copies asked for per frame, [`SMALL`]).
     seen: AtomicU64,
+    /// Sherex AMD 2.0.32: how many sweeps have found this copy asked for less
+    /// than [`crate::smoother::SMOOTH_MS`] ago, out of the [`crate::smoother`]
+    /// smooth path. Its share of the memory it holds shrinks as the count
+    /// grows (8, 4, 2, 1), and at 1 the copy is let go by the sweep — the
+    /// release stops depending on a window that may never open.
+    smooth_asks: AtomicU32,
     /// A window of title memory outside buffers, not a title buffer's copy.
     window: bool,
     /// `buffer` is in the card's memory and `data` maps it there
@@ -2058,15 +2064,35 @@ pub(crate) fn let_go_idle() {
             return;
         }
         let idle_ms = crate::host::ram_idle_ms(available);
+        // Sherex AMD 2.0.32: the smooth path. The report: "o maior problema era
+        // soltar a memória — por algum motivo ele soltava em momentos
+        // específicos". The windows below are such moments: 2 to 10 s of no ask
+        // at all, and only the copies that happen to be caught by it are let
+        // go, so a world that streams for hours keeps the rest. On this path a
+        // copy that nothing has asked for in [`SMOOTH_MS`] loses a share of
+        // what it holds every [`SMOOTH_EVERY`] sweeps (8, 4, 2, 1) and is let
+        // go at 1: the release is continuous, not a one-off window.
+        let smooth = crate::smoother::smoothing();
         let idle: Vec<(u64, u64)> = map
             .iter()
             .filter(|(_, s)| {
                 // A window of memory the GPU owns holds its bytes alone:
                 // kept.
-                !s.owned
-                    && Arc::strong_count(s) == 1
-                    && crate::host::long_ago(s.used.load(Ordering::Relaxed), idle_ms, IDLE_FRAMES)
-                    && crate::host::references(&s.buffer) == 1
+                if s.owned || Arc::strong_count(s) != 1 || crate::host::references(&s.buffer) != 1 {
+                    return false;
+                }
+                let used = s.used.load(Ordering::Relaxed);
+                if crate::host::long_ago(used, idle_ms, IDLE_FRAMES) {
+                    return true;
+                }
+                if !smooth || !crate::host::long_ago(used, crate::smoother::SMOOTH_MS, 0) {
+                    // Asked for lately: it goes back to holding its whole share.
+                    s.smooth_asks.store(0, Ordering::Relaxed);
+                    return false;
+                }
+                let asks = s.smooth_asks.fetch_add(1, Ordering::Relaxed).saturating_add(1);
+                // Its share is down to one: it goes now, from this sweep.
+                crate::smoother::let_go(crate::smoother::share(asks))
             })
             .map(|(key, _)| *key)
             .collect();
@@ -2347,6 +2373,7 @@ impl Shadow {
             },
             card: None,
             seen: AtomicU64::new(u64::MAX),
+            smooth_asks: AtomicU32::new(0),
             window: false,
             mapped: false,
             owned: false,
@@ -4007,6 +4034,26 @@ struct Entry<S = Arc<Shadow>> {
 static BUFFERS: RwLock<BTreeMap<(u64, usize), Entry>> = RwLock::new(BTreeMap::new());
 
 type Buffers = BTreeMap<(u64, usize), Entry>;
+
+/// Sherex AMD 2.0.29: the copies of title memory that are buffers of their own in the card's memory
+/// (committed, not mapped by the CPU), with their bytes, for `crate::recover` to make resident again.
+/// The ones packed into shared heaps (`crate::copyheaps`) are not here: a placed buffer is not paged
+/// on its own.
+pub(crate) fn card_copies() -> Vec<(ID3D12Resource, u64)> {
+    use windows::Win32::Graphics::Direct3D12::{D3D12_HEAP_FLAGS, D3D12_HEAP_PROPERTIES, D3D12_HEAP_TYPE_DEFAULT};
+    buffers()
+        .values()
+        .filter_map(|e| e.shadow.as_ref())
+        .filter(|s| !s.mapped && !s.owned && !s.window)
+        .filter_map(|s| {
+            let mut props = D3D12_HEAP_PROPERTIES::default();
+            let mut flags = D3D12_HEAP_FLAGS::default();
+            // SAFETY: a live buffer; the call fails for a placed one, which is left out.
+            unsafe { s.buffer.GetHeapProperties(Some(&raw mut props), Some(&raw mut flags)) }.ok()?;
+            (props.Type == D3D12_HEAP_TYPE_DEFAULT).then(|| (s.buffer.clone(), unsafe { s.buffer.GetDesc() }.Width))
+        })
+        .collect()
+}
 
 fn buffers() -> std::sync::RwLockReadGuard<'static, Buffers> {
     BUFFERS.read().unwrap_or_else(|e| e.into_inner())

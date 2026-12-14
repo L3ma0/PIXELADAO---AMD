@@ -45,6 +45,12 @@ export interface LaunchOptions {
   useMfgUnlocker: boolean
   mfgUnlocker: string
   keyboardMouse: boolean
+  trueKeys: boolean
+  aliasWrittenApart: boolean
+  vramRecover: boolean
+  smoother: boolean
+  pauseEase: boolean
+  rtHoldOnce: boolean
   asyncCompute: boolean
   deferLists: boolean
   rtHoldFrames: number | null
@@ -302,4 +308,13 @@ export interface SaveOverview {
   library: string
   lastFound: string | null
   sources: SaveSource[]
+}
+
+/** Sherex AMD 2.1.28: one key line of TrueKeys' truekeys.ini (`truekeys_keys`). */
+export interface TrueKeyLine {
+  section: string
+  line: number
+  key: string
+  actions: string
+  note: string
 }

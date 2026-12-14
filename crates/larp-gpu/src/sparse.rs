@@ -622,6 +622,8 @@ fn update(queue: &ID3D12CommandQueue, ops: &mut [Op]) {
         let offsets: Vec<u32> = runs.iter().map(|r| r.heap_tile.unwrap_or(0)).collect();
         let counts: Vec<u32> = runs.iter().map(|r| r.tiles).collect();
         let n = runs.len() as u32;
+        // Sherex AMD 2.0.29: not while the VRAM recovery has the card to itself.
+        let _sending = crate::residency::sending();
         // SAFETY: our queue, a live reserved buffer and heap; arrays of `n` each; the regions lie
         // in the buffer and the heap ranges in the heap (pieces of it).
         unsafe {
@@ -638,6 +640,7 @@ fn update(queue: &ID3D12CommandQueue, ops: &mut [Op]) {
                 D3D12_TILE_MAPPING_FLAG_NONE,
             );
         }
+        drop(_sending);
     }
 }
 

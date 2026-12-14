@@ -783,9 +783,14 @@ fn sweep() {
     }
     crate::pipeline::save_lists_soon();
     crate::drivercache::start();
+    // Sherex AMD 2.0.38: the memory smoother, once a second (it decides whether the card or the
+    // PC's memory is comfortable; the releases below follow it).
+    crate::smoother::tick();
     crate::shadow::let_go_idle();
     crate::heaps::trim_idle_card_spare();
     crate::heaps::kinds_line();
+    // Sherex AMD 2.0.29: the card's memory the system moved to the PC's, brought back (`crate::recover`).
+    crate::recover::second();
     let finished = finished();
     crate::shadow::trim_uploads(finished, now);
     crate::heapfeed::trim_uploads(finished, now);
@@ -1979,6 +1984,12 @@ fn checked_device(
             crate::aftermath::enable();
             crate::nvprofile::apply();
         });
+    } else if usage == HostUse::Gameplay {
+        // Sherex AMD 2.1.28: on an AMD (or Intel) card the MFG Unlocker the launcher asks for
+        // (`LARP_MFG_UNLOCKER`) runs XeSS frame generation beyond 2x (its "XeMFG standalone", which
+        // takes the swap chain over): loaded before the device, as on NVIDIA, so it is there before
+        // any swap chain is made.
+        crate::streamline::load_mfg_unlocker();
     }
     // SAFETY: a hardware adapter and feature buffers of the indicated sizes.
     unsafe {
@@ -10195,6 +10206,37 @@ impl Host {
 
     /// Runs closed lists and waits for them, and with [`late`] for
     /// everything sent to the card before them, which is settled first.
+    /// Sherex AMD 2.0.29: waits until the card has run everything sent to the host's queues so far
+    /// (graphics, compute, copies), at most `timeout_ms` in all; false if it did not (`crate::recover`
+    /// then gives up: a queue may be waiting for a fence the title signals later).
+    pub(crate) fn wait_queues_idle(&self, timeout_ms: u32) -> bool {
+        let started = std::time::Instant::now();
+        for queue in [&self.queues[0], &self.queues[1], &self.copy_queue] {
+            // SAFETY: a plain creation, and a signal and a wait on a fence of ours.
+            let Ok(fence) = (unsafe { self.device.CreateFence::<ID3D12Fence>(0, D3D12_FENCE_FLAG_NONE) }) else {
+                return false;
+            };
+            if unsafe { queue.Signal(&fence, 1) }.is_err() {
+                return false;
+            }
+            if unsafe { fence.GetCompletedValue() } >= 1 {
+                continue;
+            }
+            let Ok(event) = (unsafe { CreateEventW(None, false, false, None) }) else {
+                return false;
+            };
+            let left = u64::from(timeout_ms).saturating_sub(started.elapsed().as_millis() as u64) as u32;
+            let done = unsafe { fence.SetEventOnCompletion(1, event) }.is_ok()
+                && unsafe { WaitForSingleObject(event, left) } == windows::Win32::Foundation::WAIT_OBJECT_0;
+            // SAFETY: an event of ours, no longer waited on.
+            let _ = unsafe { windows::Win32::Foundation::CloseHandle(event) };
+            if !done {
+                return false;
+            }
+        }
+        true
+    }
+
     pub(crate) fn execute(&self, runs: &[&HostList]) {
         let _ = self.submit(runs, false, false, crate::queues::GRAPHICS, [0; 2], false, None);
     }

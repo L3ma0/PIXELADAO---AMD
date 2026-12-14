@@ -619,14 +619,23 @@ fn release(kind: Kind, released: Option<Heap>) {
 }
 
 fn spare_idle(empty_since: Option<u64>, now: u64) -> bool {
-    empty_since.is_some_and(|since| now.saturating_sub(since) >= SPARE_IDLE_MS)
+    // Sherex AMD 2.0.32: in a long session the smoother shortens the wait
+    // (`crate::smoother`); it never lengthens it.
+    let idle_ms = crate::smoother::idle_ms(SPARE_IDLE_MS);
+    empty_since.is_some_and(|since| now.saturating_sub(since) >= idle_ms)
 }
 
 /// Releases a cold, fully empty DEFAULT heap under local memory pressure.
 /// The pool lock covers the age check and removal, so a racing allocation
 /// either gets the heap and clears its age or searches for another one.
 pub(crate) fn trim_idle_card_spare() {
-    if !crate::cardmem::tight_budget() || !crate::cardmem::figures().is_some_and(|f| f.used >= f.target()) {
+    // Sherex AMD 2.0.32: a long session lets its empty card heaps go one at a
+    // time, and only while the card is not comfortable, instead of waiting for
+    // the card to be past its target *and* the budget tight (`crate::smoother`).
+    // The report: the memory went in specific moments, not as it was no longer
+    // needed.
+    let smooth = crate::smoother::smoothing() && !crate::smoother::roomy();
+    if !smooth && (!crate::cardmem::tight_budget() || !crate::cardmem::figures().is_some_and(|f| f.used >= f.target())) {
         return;
     }
     let now = crate::host::now_ms();
@@ -929,6 +938,17 @@ fn fixed_kind(kind: Kind, pool: crate::hostmem::Pool, len: u64) -> Kind {
 
 /// Sherex AMD (VIctory 8 GB, rtheaps): every 10 s, the card's heaps of ours by kind and their free
 /// space, for the log (what the card's line counts as "free in the layer's heaps there").
+/// Sherex AMD 2.0.29: the heaps of the card's kinds (buffers, streamed geometry's tiles, ray
+/// tracing's), with their sizes, for `crate::recover` to make resident again. Taken under the pool
+/// lock and let go of at once; a heap released meanwhile stays alive in the list until it is dropped.
+pub(crate) fn card_heaps() -> Vec<(ID3D12Heap, u64)> {
+    let pools = pools();
+    [Kind::Card, Kind::CardTiles, Kind::CardTilesFixed, Kind::CardRt]
+        .iter()
+        .flat_map(|&kind| pools[kind as usize].heaps.iter().flatten().map(|h| (h.heap.clone(), h.size)))
+        .collect()
+}
+
 pub(crate) fn kinds_line() {
     static LAST: AtomicU64 = AtomicU64::new(0);
     let now = crate::host::now_ms();

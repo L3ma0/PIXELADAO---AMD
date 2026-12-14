@@ -68,6 +68,23 @@ pub struct LaunchOptions {
     /// Sherex AMD: mouse and keyboard play the game (`LARP_MNK`). Off leaves the player's slot to
     /// the controller (an XInput pad was only read in the F10 menu with it on).
     pub keyboard_mouse: bool,
+    /// Sherex AMD 2.0.29: TrueKeys' native keyboard and mouse controls (`crate::truekeys`), installed
+    /// in the game folder at each Play while on and taken out when off; the engine's own keyboard
+    /// and mouse, its raw-input thread and its prompt icons then stay off.
+    pub true_keys: bool,
+    /// Sherex AMD 2.1.28: written textures of different formats kept apart in the alias pool
+    /// (`LARP_ALIAS_WRITTEN_APART`): the black squares and coloured blocks with the VRAM saver on.
+    pub alias_written_apart: bool,
+    /// Sherex AMD 2.1.28: the experimental VRAM recovery (`LARP_VRAM_RECOVER`; off: in the 14/12 test
+    /// it brought nothing back).
+    pub vram_recover: bool,
+    /// Sherex AMD 2.1.28: Moon's memory smoother for long sessions (`LARP_SMOOTHER`).
+    pub smoother: bool,
+    /// Sherex AMD 2.1.28: 1.5 s of the streaming's own budget after a pause (`LARP_PAUSE_EASE_MS`).
+    pub pause_ease: bool,
+    /// Sherex AMD 2.1.28: ray tracing held only on the way into the world, not after each loading
+    /// screen (`LARP_RT_HOLD_REARM_FRAMES` 120, else the old 30).
+    pub rt_hold_once: bool,
     /// Sherex AMD: VODKA 0.5.0's true async compute queue (`LARP_ASYNC_COMPUTE`), off on AMD.
     pub async_compute: bool,
     /// Sherex AMD: VODKA 0.5.0's deferred list translation on our threads (`LARP_DEFER_LISTS`).
@@ -191,6 +208,12 @@ impl Default for LaunchOptions {
             use_mfg_unlocker: false,
             mfg_unlocker: PathBuf::new(),
             keyboard_mouse: false,
+            true_keys: false,
+            alias_written_apart: true,
+            vram_recover: false,
+            smoother: true,
+            pause_ease: true,
+            rt_hold_once: true,
             async_compute: false,
             defer_lists: true,
             rt_hold_frames: Some(300),

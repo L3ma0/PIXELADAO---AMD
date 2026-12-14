@@ -397,6 +397,13 @@ const SHEREX_LARP_ENV_KEYS: &[&str] = &[
     "LARP_DSTORAGE_RAM_MB",
     "LARP_VRAM_RESERVE_PCT",
     "LARP_AUTO_TEXTURES",
+    // Sherex AMD 2.1.28: the new engine paths, each an option of the launcher's.
+    "LARP_ALIAS_WRITTEN_APART",
+    "LARP_VRAM_RECOVER",
+    "LARP_SMOOTHER",
+    "LARP_PAUSE_EASE_MS",
+    "LARP_RT_HOLD_REARM_FRAMES",
+    "LARP_MOUSE_RAW_THREAD",
 ];
 
 /// A `LARP_*` variable (its name in upper case) the launcher owns: cleared before each launch
@@ -536,6 +543,17 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
 
     let launch = &config.launch;
     let saved_settings = crate::settings::load(&paths.data_dir).unwrap_or_default();
+    // Sherex AMD 2.0.29: Series S has no Native (DLAA) upscaler mode: the title stops at its start
+    // (0x80000003 at +0x2219650; 10 games in the players' logs of 13-14/12, the same player again and
+    // again). The F10 setting goes to Quality before the game reads it, instead of the crash.
+    let saved_settings = if launch.console == "series-s"
+        && saved_settings.get("upscaler_mode").is_some_and(|m| m == "native")
+    {
+        let change = crate::settings::Values::from([("upscaler_mode".to_owned(), "quality".to_owned())]);
+        crate::settings::save(&paths.data_dir, &change).unwrap_or(saved_settings)
+    } else {
+        saved_settings
+    };
     let xess_fg_mult = if saved_settings
         .get("frame_generator")
         .map(String::as_str)
@@ -550,7 +568,29 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
     } else {
         None
     };
-    if let Some(mult) = xess_fg_mult {
+    // Sherex AMD 2.1.28: on a card without Streamline (AMD), "MFG Unlocker" is XeSS frame generation
+    // beyond 2x: the unlocker's XeMFG standalone (experimental there) takes the swap chain over and
+    // generates up to 6x from the upscaler's inputs. It wants the engine's own frame generation off,
+    // and Intel's XeSS FG runtime (the same `libxess_fg.dll` / `libxell.dll` as `xess\`, XeSS SDK
+    // 3.0.2) in an `RTXMFG-XeSS` folder beside it. Its menu (Backspace) opens by itself the first
+    // time: there "XeMFG standalone" is ticked and the mode chosen.
+    let xemfg = launch.use_mfg_unlocker && streamline_dir.is_none();
+    if xemfg && let Some(dll) = [root.join("mfg").join("MFGUnlocker.dll")].into_iter().find(|f| f.is_file()) {
+        child.env("LARP_FRAME_GENERATION", "off");
+        child.env("LARP_MFG_UNLOCKER", &dll);
+        for dir in [root.join("mfg").join("RTXMFG-XeSS"), root.join("RTXMFG-XeSS")] {
+            if fs::create_dir_all(&dir).is_ok() {
+                for name in ["libxess_fg.dll", "libxell.dll"] {
+                    let (from, to) = (xess_dir.join(name), dir.join(name));
+                    if from.is_file() && fs::metadata(&to).map(|m| m.len()).ok() != fs::metadata(&from).map(|m| m.len()).ok() {
+                        if let Err(error) = fs::copy(&from, &to) {
+                            eprintln!("XeMFG: {} not copied to {}: {error}", name, dir.display());
+                        }
+                    }
+                }
+            }
+        }
+    } else if let Some(mult) = xess_fg_mult {
         child.env("LARP_XESS_FG", mult);
     } else if let Some(mfg) =
         resolve_mfg_unlocker(root, &paths.game_dir, launch, streamline_dir.is_some())?
@@ -906,7 +946,13 @@ fn sherex_amd_env(child: &mut Command, launch: &config::LaunchOptions, nvidia: b
         .env("LARP_SEND_AS_PREPARED_MIN_WEIGHT", "256")
         .env("LARP_ASYNC_COMPUTE", if launch.async_compute { "1" } else { "0" })
         .env("LARP_DEFER_LISTS", if launch.defer_lists { "1" } else { "0" })
-        .env("LARP_MNK", if launch.keyboard_mouse { "1" } else { "0" });
+        .env("LARP_MNK", if launch.keyboard_mouse { "1" } else { "0" })
+        // Sherex AMD 2.1.28: what is new in the engine, each an option ([`config::LaunchOptions`]).
+        .env("LARP_ALIAS_WRITTEN_APART", if launch.alias_written_apart { "1" } else { "0" })
+        .env("LARP_VRAM_RECOVER", if launch.vram_recover { "1" } else { "0" })
+        .env("LARP_SMOOTHER", if launch.smoother { "1" } else { "0" })
+        .env("LARP_PAUSE_EASE_MS", if launch.pause_ease { "1500" } else { "0" })
+        .env("LARP_RT_HOLD_REARM_FRAMES", if launch.rt_hold_once { "120" } else { "30" });
     if !nvidia {
         child
             // VODKA paths that change the card's work, off in the configuration tested on AMD (the
@@ -1250,6 +1296,20 @@ impl Runner {
         config.validate()?;
         let root = runtime_dir(&config.paths.larp_exe)?;
         let mut first = prepare_command(&config, &root, kind)?;
+        // Sherex AMD 2.0.29: TrueKeys in the game folder while its option is on, out while off. On,
+        // the engine's own keyboard and mouse, its raw-input thread (TrueKeys reads the raw mouse at
+        // the game's window) and its prompt icons (TrueKeys puts keycaps in) stay off. A failure is
+        // said in the session's log and the game starts with the engine's own.
+        let truekeys = (kind == Kind::Play).then(|| {
+            let done = crate::truekeys::sync(&config.paths.game_dir, &root, crate::config::GAME_EXE, config.launch.true_keys);
+            if config.launch.true_keys && done.is_ok() {
+                first.env("LARP_MNK", "0").env("LARP_MOUSE_RAW_THREAD", "0").env("LARP_PROMPTS", "xbox");
+            }
+            match done {
+                Ok(what) => format!("TrueKeys: {what}"),
+                Err(why) => format!("TrueKeys: not installed: {why:#}"),
+            }
+        });
         // Sherex AMD: the settings menu over the game (F10) speaks the launcher's language.
         if let Some(lang) = lang.and_then(menu_lang) {
             first.env("LARP_MENU_LANG", lang);
@@ -1302,6 +1362,9 @@ impl Runner {
                 kind.label(),
                 config.paths.larp_exe.display()
             ));
+            if let Some(line) = truekeys {
+                output.note(line);
+            }
             let result = runner.run(first, &config, &root, &mut output);
             let mut active = runner.active.lock().unwrap();
             if kind == Kind::Shaders
@@ -1510,6 +1573,13 @@ impl Runner {
                 {
                     panic = Some(line.text[at..].trim().to_owned());
                 }
+                // Sherex AMD 2.0.29: the engine says early, in the session's own log, that the card has no
+                // D3D12 enhanced barriers (no host device; RX 400/500, Vega, Vega integrated). The crash
+                // that follows is the water's copy-back stopping (0xC0000409), which was reported as "out
+                // of VRAM / pagefile / integrated GPU": 45 of 51 such crashes in the players' logs of 13-14/12.
+                if lower.contains("enhanced barriers") && !fault.iter().any(|f| f.contains("enhanced barriers")) {
+                    fault.push(line.text.trim().to_owned());
+                }
                 if (fault.is_empty() && lower.contains("larp: unhandled exception"))
                     || (!fault.is_empty() && fault.len() < 4 && lower.trim_start().starts_with("title said:"))
                 {
@@ -1644,7 +1714,7 @@ fn diagnose_exit_code(kind: Kind, code: Option<i32>, crash_tail: &str) -> String
     // Sherex AMD: a card or driver without what the engine's barriers need (D3D12 enhanced
     // barriers): older AMD cards on the legacy driver (RX 400/500, Vega).
     if lower.contains("enhanced barriers") {
-        return "Your card or its driver has no DirectX 12 enhanced barriers, which Sherex needs: update the AMD Adrenalin driver. Older cards (RX 400/500, Vega) may not have them on their driver yet; Sherex RDNA (Versions) is the version for them, in test.".into();
+        return "Sua placa não tem o recurso 'enhanced barriers' do DirectX 12 no driver dela, e o Sherex precisa dele para abrir o jogo. As Radeon RX 400/500, Vega e os gráficos integrados Vega (GCN) não têm esse recurso no driver da AMD: o Sherex roda em Radeon RX 5000 ou mais nova. Your card's driver has no DirectX 12 enhanced barriers (RX 400/500, Vega): Sherex needs an RX 5000 or newer.".into();
     }
     match hex {
         0xC000_0005 if kind == Kind::Shaders => {

@@ -278,6 +278,15 @@ fn held() -> bool {
     static FRAMES: OnceLock<u64> = OnceLock::new();
     let frames = *FRAMES.get_or_init(|| {
         let asked = std::env::var("LARP_RT_HOLD_FRAMES").ok().and_then(|v| v.trim().parse().ok());
+        // Sherex AMD 2.0.34: the report, after a 2.0.32/2.0.33 build: "os glitch e luz
+        // piscante voltaram, depois da tela de loading". A loading screen is exactly
+        // [`HOLD_GAP`] frames with no tracing, so the hold re-armed there and the scene
+        // came out of the loading with its tracing dropped for 10 s: no lighting from
+        // the tracing, lights blown out and flickering. The gap that re-arms it is now
+        // the loading screen's own end (`LARP_RT_HOLD_REARM_FRAMES`, default 120), and
+        // the hold it arms is the short one (`LARP_RT_HOLD_AFTER_LOAD_FRAMES`, default
+        // 60) — enough for the first tracing frames to meet a settled structure, not
+        // enough for the world to be lit without them.
         let n = asked.unwrap_or(if larp_shader::emit::host_amd() { 60 } else { 0 });
         if n > 0 {
             tracing::info!(
@@ -300,7 +309,7 @@ fn held() -> bool {
     let ms = BASE.get_or_init(std::time::Instant::now).elapsed().as_millis() as u64;
     let last = LAST.swap(now, Ordering::Relaxed);
     let last_ms = LAST_MS.swap(ms, Ordering::Relaxed);
-    if last == u64::MAX || (now > last.saturating_add(HOLD_GAP) && ms.saturating_sub(last_ms) >= HOLD_GAP_MS) {
+    if last == u64::MAX || (now > last.saturating_add(rearm_gap()) && ms.saturating_sub(last_ms) >= HOLD_GAP_MS) {
         START.store(now, Ordering::Relaxed);
         START_MS.store(ms, Ordering::Relaxed);
     }
@@ -318,6 +327,22 @@ fn hold_left(frames: u64, frames_in: u64, ms_in: u64) -> bool {
 
 /// Frames without a dispatch that traces after which [`held`] holds the next ones back again.
 const HOLD_GAP: u64 = 30;
+
+/// Sherex AMD 2.0.34: the frames without a dispatch that traces after which the hold re-arms
+/// (`LARP_RT_HOLD_REARM_FRAMES`). The 30 above caught every menu and every loading screen;
+/// a loading screen is the one the world comes back from with its lighting missing, so the
+/// default waits for a gap longer than a loading screen's own stretch without tracing.
+fn rearm_gap() -> u64 {
+    static GAP: OnceLock<u64> = OnceLock::new();
+    *GAP.get_or_init(|| {
+        let n = std::env::var("LARP_RT_HOLD_REARM_FRAMES")
+            .ok()
+            .and_then(|v| v.trim().parse::<u64>().ok())
+            .unwrap_or(HOLD_GAP.max(120));
+        tracing::info!(frames = n, "host ray tracing: frames without tracing that re-arm the hold");
+        n
+    })
+}
 
 /// Sherex AMD: and the time without, so a few slow frames (a menu, a cut) do not re-arm it.
 const HOLD_GAP_MS: u64 = 3000;
