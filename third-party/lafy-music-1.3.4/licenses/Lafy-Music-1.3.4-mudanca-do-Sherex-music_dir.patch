@@ -1,0 +1,57 @@
+--- /c/Dev/VIctory8GB/patches/lafy-1.3.4-plugin-original.cpp	2026-12-13 19:26:00.585071800 -0300
++++ src/plugin.cpp	2026-12-13 19:26:04.304716600 -0300
+@@ -160,6 +160,7 @@
+     bool yt_auto_download = true, yt_auto_update = true;
+     int  yt_cache_mb = 2048;
+     bool spotify = true;                              // "Spotify" source on Custom
++    std::string music_dir;                            // Sherex AMD: Local Music's folder (empty: the data folder's music)
+     std::string spotify_player = "auto";              // auto | app | browser
+     bool spotify_launch = true;
+     bool apple_music = LAFYCR_APPLE_MUSIC != 0;       // "Apple Music" source on Custom
+@@ -347,6 +348,9 @@
+     "; point instead of the song's stereo, and gets muffled behind you, far away and through the car\n"
+     "spatial_sound=1\n"
+     ";\n"
++    "; Local Music's folder: any folder on the PC (its subfolders too). Empty = the music folder next to this file.\n"
++    "; (Sherex AMD: the launcher's Lafy Music page sets it.)\n"
++    "music_dir=\n"
+     "; YouTube / YouTube Music: put video, album or playlist links in youtube.txt (one per line).\n"
+     "; Each link becomes a music source on Custom, after Local Music; switch with the source buttons.\n"
+     "; The first time, the mod downloads the tools it needs (yt-dlp, deno, ffmpeg; about 150 MB)\n"
+@@ -565,6 +569,11 @@
+         else if (k == "PAD_PREV" || k == "PAD_PREV_SOURCE") c.pad_prev = parse_pad(v);
+         else if (k == "PAD_WHEEL_SOURCE") c.pad_wheel_source = parse_pad(v);
+         else if (k == "SPOTIFY") c.spotify = atoi(v.c_str()) != 0;
++        else if (k == "MUSIC_DIR") {
++            c.music_dir = v;
++            if (c.music_dir.size() >= 2 && c.music_dir.front() == '"' && c.music_dir.back() == '"')
++                c.music_dir = c.music_dir.substr(1, c.music_dir.size() - 2);
++        }
+         else if (k == "SPOTIFY_PLAYER") { c.spotify_player = v; for (auto& ch : c.spotify_player) ch = (char)tolower((unsigned char)ch); }
+         else if (k == "SPOTIFY_LAUNCH") c.spotify_launch = atoi(v.c_str()) != 0;
+ #if LAFYCR_APPLE_MUSIC
+@@ -2207,8 +2216,11 @@
+     fm::world_mix_set_policy(&logf, g_game_sound ? g_cfg.world_genre.c_str() : "none", g_cfg.world_share,
+                              g_cfg.wheel_mode);
+ 
++    // Sherex AMD: music_dir in radio.ini names Local Music's folder (the launcher's Lafy Music page).
++    const std::wstring music = g_cfg.music_dir.empty() ? dir + L"\\music" : widen(g_cfg.music_dir);
++    logf("custom-radio: Local Music's folder: %s", narrow(music).c_str());
+     std::vector<std::wstring> files;
+-    scan_music(dir + L"\\music", files);
++    scan_music(music, files);
+     std::vector<fm::Station> stations;
+     if (!files.empty()) stations.push_back({L"Local Music", ""});
+     g_has_local = !files.empty();
+@@ -2299,9 +2311,9 @@
+         fm::level_start(&logf, dir, lc, files);
+     }
+     {   // Watch the music folder for new songs (also when it's empty: then Local Music appears with them)
+-        CreateDirectoryW((dir + L"\\music").c_str(), nullptr);
++        CreateDirectoryW(music.c_str(), nullptr);
+         g_watch_quit = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+-        g_watch = std::thread(watch_music, dir + L"\\music", files);
++        g_watch = std::thread(watch_music, music, files);
+     }
+     g_engine.start(&logf, std::move(stations), std::move(files), g_cfg.shuffle, g_cfg.volume, start);
+     g_engine.set_radio_clock(g_cfg.radio_clock);

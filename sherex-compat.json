@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "comment": "Lido pelo launcher do Pixeladão (launcher/src-tauri/src/compat.rs). A primeira regra que o PC cumpre escolhe a versao (tag do release; vazio = a mais nova). Campos de 'when' (todos opcionais): vendor (amd/nvidia/intel), gpu (lista de trechos do nome da placa), minVramGb, maxVramGb, minRamGb, maxRamGb, minCores, maxCores. logWebhook: webhook do Discord que recebe os logs das sessoes (vazio = nao envia).",
+  "logWebhook": "https://discord.com/api/webhooks/1581805838689898632/vdG8DlOlNnTd8pXtB6xZF_AGCj3Fv3V7T-sRWtIni4uniyB9kZnYq6Fy9ob5gsyzRYRy",
+  "rules": [
+    {
+      "when": { "vendor": "amd", "maxVramGb": 8 },
+      "version": "",
+      "whyPt": "A versão mais nova: ajustada e testada numa RX 6600 de 8 GB (orçamento de streaming de 2800 MB, 6 leitores de disco, válvula da VRAM).",
+      "whyEn": "The newest version: tuned and tested on an 8 GB RX 6600 (2800 MB streaming budget, 6 disk readers, VRAM valve)."
+    },
+    {
+      "when": { "vendor": "amd" },
+      "version": "",
+      "whyPt": "A versão mais nova: tem as correções mais recentes para placas AMD.",
+      "whyEn": "The newest version: it has the latest fixes for AMD cards."
+    },
+    {
+      "when": { "vendor": "nvidia" },
+      "version": "",
+      "whyPt": "O Pixeladão é feito para placas AMD; em NVIDIA ele usa o núcleo NVIDIA do pacote (o motor com o tradutor da VODKA).",
+      "whyEn": "Pixeladão is made for AMD cards; on NVIDIA it runs the package's NVIDIA core (the engine with VODKA's translator)."
+    },
+    {
+      "when": {},
+      "version": "",
+      "whyPt": "A versão mais nova do Pixeladão.",
+      "whyEn": "The newest Pixeladão version."
+    }
+  ]
+}
