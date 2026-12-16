@@ -34,29 +34,6 @@ O arquivo `SHA256SUMS.txt`, também disponível na release, permite conferir a i
 
 As atualizações próprias do launcher não são instaladas automaticamente. O launcher também não envia logs a terceiros automaticamente.
 
-## Compilar no Windows
-
-Requisitos: Rust 1.98.1 com alvo `x86_64-pc-windows-msvc`, Visual Studio Build Tools com C++, Node.js e pnpm.
-
-```powershell
-cargo build --release --locked -p larp
-pnpm --dir launcher install --frozen-lockfile
-pnpm --dir launcher build
-Push-Location launcher/src-tauri
-cargo build --release --locked
-Pop-Location
-```
-
-O launcher compilado fica em `launcher/src-tauri/target/release/pixeladao-launcher.exe`. Para montar um pacote distribuível, use `tools/pixeladao-maintenance/package.ps1` e forneça os runtimes Direct3D 12, FidelityFX e as licenças correspondentes com `-Runtimes`.
-
-## Estrutura do projeto
-
-- `launcher/` — interface Tauri e comandos nativos do launcher.
-- `apps/larp/` e `crates/` — motor e bibliotecas Rust.
-- `shaders/` e `shader-replace-amd-wide/` — shaders de substituição para AMD e saída compilada.
-- `tools/pixeladao-maintenance/` — scripts de versão, sincronização e empacotamento.
-- `third-party/`, `LICENSE` e `COLABORADORES.md` — licenças e créditos.
-
 ## Origem e licenças
 
 O código está sob **GPL-3.0-or-later**. O Pixeladão é uma adaptação: os avisos de copyright, licenças e créditos dos projetos de origem são preservados. Consulte [`LICENSE`](LICENSE), [`COLABORADORES.md`](COLABORADORES.md), [`README-VODKA.md`](README-VODKA.md) e `third-party/`.
