@@ -1,1 +1,1 @@
-# PIXELAD-O---AMD-
+# PIXELADAO---AMD
