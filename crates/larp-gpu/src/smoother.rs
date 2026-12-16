@@ -1,4 +1,4 @@
-//! Sherex AMD 2.0.31: the smoother — what the layer kept alive on the card
+//! Pixeladão 2.0.31: the smoother — what the layer kept alive on the card
 //! and in the PC's memory is let go a little at a time, instead of only when
 //! an idle window happens to open.
 //!
@@ -61,7 +61,7 @@ use std::sync::atomic::{AtomicU8, Ordering};
 
 /// The level, 0 to 2.
 static LEVEL: AtomicU8 = AtomicU8::new(0);
-/// Sherex AMD 2.0.29: since when (ms since the start) the card and the PC's memory have been
+/// Pixeladão 2.0.29: since when (ms since the start) the card and the PC's memory have been
 /// roomy without a break; 0: not roomy now. The squeeze ends only after [`RELEASE_MS`] of it
 /// (Moon's first cut measured from the last level change, so one roomy second ended a squeeze
 /// that had held for a while).
@@ -201,7 +201,7 @@ pub(crate) fn tick() {
     }
 }
 
-/// Sherex AMD 2.0.29: one second of [`tick`]: the new level and since when it has been roomy
+/// Pixeladão 2.0.29: one second of [`tick`]: the new level and since when it has been roomy
 /// (0: not roomy). Short of room the squeeze goes up a level a second, to 2 at most (Moon's
 /// first cut had no arm for level 2, so it did not compile); with room it goes back to calm only
 /// after [`RELEASE_MS`] of room without a break.

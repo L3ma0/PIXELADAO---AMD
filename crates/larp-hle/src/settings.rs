@@ -561,7 +561,7 @@ pub fn screen_effect_kept(effect: ScreenEffect) -> bool {
 
 /// The title's settings manager is hooked: its apply always, its update's
 /// condition if `live` (else every change waits for the next start).
-// ---- Sherex AMD 1.17: the detail governor ----
+// ---- Pixeladão 1.17: the detail governor ----
 //
 // The card's memory, once past the system's budget, is partly moved by Windows to the PC's and
 // not brought back: the 13/12 test 52 (the hospital) ended 6.7 GB on a 6.9 GB budget with 590 MB
@@ -593,10 +593,10 @@ const GOVERNOR_SCENE_MARGIN: u64 = 1536 << 20;
 
 /// The governor: its step, and reports in a row near the budget and with room.
 static GOVERNOR: Mutex<(usize, u8, u8)> = Mutex::new((0, 0, 0));
-/// Sherex AMD 1.17: a scene now (the title's lock of the camera's look, `mouselook`).
+/// Pixeladão 1.17: a scene now (the title's lock of the camera's look, `mouselook`).
 static GOVERNOR_IN_SCENE: AtomicBool = AtomicBool::new(false);
 
-/// Sherex AMD 1.17: the title locked (`locked`) or freed the camera's look (`mouselook`): a scene
+/// Pixeladão 1.17: the title locked (`locked`) or freed the camera's look (`mouselook`): a scene
 /// that starts with the card near its budget takes the scene's steps at once, before its loads.
 pub fn governor_scene(locked: bool) {
     GOVERNOR_IN_SCENE.store(locked, Ordering::Release);
@@ -629,7 +629,7 @@ fn governor_on() -> bool {
     })
 }
 
-/// Sherex AMD 1.17: the governor's next step from `step`, with the card `near` its budget or with
+/// Pixeladão 1.17: the governor's next step from `step`, with the card `near` its budget or with
 /// `room`, and the reports in a row of each (`hot`, `calm`, updated).
 fn governor_next(step: usize, hot: &mut u8, calm: &mut u8, near: bool, room: bool, scene: bool) -> usize {
     // Out of a scene, its own steps go at once.
@@ -726,7 +726,7 @@ fn governor_apply(step: usize, used: u64, system: u64) {
 }
 
 pub fn hooked(manager: &'static SettingsManager, live: bool) {
-    // Sherex AMD 1.17: the detail governor looks with each report.
+    // Pixeladão 1.17: the detail governor looks with each report.
     static GOVERNED: std::sync::Once = std::sync::Once::new();
     GOVERNED.call_once(|| larp_gpu::on_every_report(governor_tick));
     if let Some(s) = state().as_mut() {
@@ -1356,7 +1356,7 @@ fn thread() -> String {
 mod tests {
     use super::*;
 
-    /// Sherex AMD 1.17: the governor steps down after reports in a row near the budget, back up
+    /// Pixeladão 1.17: the governor steps down after reports in a row near the budget, back up
     /// after a longer calm with room, and holds in between.
     #[test]
     fn the_detail_governor_steps_down_near_the_budget_and_back_with_room() {

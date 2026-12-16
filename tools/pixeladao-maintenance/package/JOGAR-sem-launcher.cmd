@@ -1,16 +1,16 @@
 @echo off
-rem Sherex AMD {VERSION} (base VODKA {VODKA}): abre o jogo direto, sem o launcher, com a configuracao testada na AMD.
+rem {PRODUCT} {VERSION} (base VODKA {VODKA}): abre o jogo direto, sem o launcher, com a configuracao testada na AMD.
 rem Uso: JOGAR-sem-launcher.cmd "C:\caminho\da\pasta\do\jogo"   (a pasta que tem o game_scarlett_master.exe)
 rem Sem argumento: usa a pasta guardada em jogo.txt, senao a pasta do jogo que o launcher usa, senao pergunta.
 setlocal EnableExtensions
-title Sherex AMD {VERSION} - sem launcher
+title {PRODUCT} {VERSION} - sem launcher
 set "RAIZ=%~dp0"
 cd /d "%RAIZ%"
 
 if not exist "%RAIZ%vodka.exe" (
   echo.
   echo  Nao achei o vodka.exe ao lado deste arquivo.
-  echo  Extraia o pacote do Sherex inteiro numa pasta ^(nao abra de dentro do zip^) e rode de la.
+  echo  Extraia o pacote do Pixeladao inteiro numa pasta ^(nao abra de dentro do zip^) e rode de la.
   echo.
   pause
   exit /b 1
@@ -50,7 +50,7 @@ set "LARP_BORDERLESS_STRETCH=1"
 set "LARP_KEPT_MIPS_MB=256"
 rem VRAM por parte no log a cada 10 s.
 set "LARP_MEM_LOG=1"
-rem Sherex AMD 2.0: segura o streaming 384 MB antes do limite da placa e baixa o detalhe sozinho perto do limite (padrao do launcher em placa de 8 GB).
+rem Pixeladão 2.0: segura o streaming 384 MB antes do limite da placa e baixa o detalhe sozinho perto do limite (padrao do launcher em placa de 8 GB).
 set "LARP_POOL_LIMIT=1"
 set "LARP_DETAIL_GOVERNOR=1"
 rem Igual ao launcher: os pipelines que a preparacao e o jogo fizeram valem aqui tambem.
@@ -77,9 +77,9 @@ set "LARP_MNK=0"
 set "CARIMBO="
 for /f %%i in ('powershell -NoProfile -Command "Get-Date -Format yyyyMMdd-HHmmss"') do set "CARIMBO=%%i"
 if not defined CARIMBO set "CARIMBO=sem-data"
-set "LOG=%BASE%\logs\sherex-amd-%CARIMBO%.log"
+set "LOG=%BASE%\logs\pixeladao-%CARIMBO%.log"
 echo.
-echo  Sherex AMD {VERSION} (base VODKA {VODKA}).  F10 = menu.  F9 = desempenho.
+echo  {PRODUCT} {VERSION} (base VODKA {VODKA}).  F10 = menu.  F9 = desempenho.
 echo  Jogo: "%JOGO%"
 echo  Log:  "%LOG%"
 echo  Deixe esta janela aberta enquanto joga.
@@ -95,5 +95,5 @@ exit /b %SAIDA%
 
 :launcher_jogo
 rem A pasta do jogo que o launcher guardou (ao lado do launcher, ou na pasta de configuracao dele).
-for /f "usebackq delims=" %%p in (`powershell -NoProfile -Command "foreach($f in @((Join-Path $env:RAIZ 'launcher-config.json'), (Join-Path $env:APPDATA 'app.sherex.amd\launcher-config.json'))){ if(Test-Path -LiteralPath $f){ try { $d=(Get-Content -LiteralPath $f -Raw | ConvertFrom-Json).paths.gameDir; if($d){ $d; break } } catch {} } }"`) do set "JOGO=%%p"
+for /f "usebackq delims=" %%p in (`powershell -NoProfile -Command "foreach($f in @((Join-Path $env:RAIZ 'launcher-config.json'), (Join-Path $env:APPDATA 'app.pixeladao.launcher\launcher-config.json'))){ if(Test-Path -LiteralPath $f){ try { $d=(Get-Content -LiteralPath $f -Raw | ConvertFrom-Json).paths.gameDir; if($d){ $d; break } } catch {} } }"`) do set "JOGO=%%p"
 exit /b 0

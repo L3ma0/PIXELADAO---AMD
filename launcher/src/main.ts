@@ -1,8 +1,10 @@
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
+import { Image } from '@tauri-apps/api/image'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { open } from '@tauri-apps/plugin-dialog'
+import { pixelLogoSvg, renderHome, type HomeTone } from './home'
 import {
   advancedEngineFields,
   advancedGroup,
@@ -86,13 +88,15 @@ import './shell.css'
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'Play', label: 'Play', icon: icons.play },
-  // Sherex AMD: shown only while shaders are being prepared (`updatePrepNav`).
+  // Pixeladão: shown only while shaders are being prepared (`updatePrepNav`).
   { id: 'Shaders', label: 'Shaders', icon: icons.shaders },
   { id: 'Setup', label: 'PC Setup', icon: icons.setup },
   { id: 'Saves', label: 'Save', icon: icons.save },
+  { id: 'Customize', label: 'Customize', icon: icons.palette },
   { id: 'Settings', label: 'Settings', icon: icons.settings },
   { id: 'Runtimes', label: 'Runtimes', icon: icons.runtimes },
   { id: 'Console', label: 'Console', icon: icons.console },
+  { id: 'Info', label: 'Info', icon: icons.info },
 ]
 
 const TITLE_CASE: Values = {
@@ -125,14 +129,118 @@ const TITLE_CASE: Values = {
 }
 
 const MAX_LOG_LINES = 8000
-/** Sherex AMD: the VODKA release this Sherex build's engine is based on. */
-const VODKA_BASE = '0.7.0'
+const ENGINE_BASE = '0.7.0'
+const WINDOW_ALPHA_KEY = 'pixeladao:window-opacity:v1'
+const TASKBAR_ICON_COLOR_KEY = 'pixeladao:taskbar-icon-color:v1'
+const DEFAULT_TASKBAR_ICON_COLOR = '#557cff'
 const app = document.querySelector<HTMLDivElement>('#app')!
+let taskbarIconColor = ''
+let taskbarIconTimer: number | undefined
+
+function readWindowOpacity(): number {
+  const raw = localStorage.getItem(WINDOW_ALPHA_KEY)
+  if (raw === null) return 92
+  const stored = Number(raw)
+  return Number.isFinite(stored) ? Math.max(65, Math.min(100, stored)) : 92
+}
+
+function readTaskbarIconColor(): string {
+  const stored = localStorage.getItem(TASKBAR_ICON_COLOR_KEY)
+  return stored && isValidHex(stored) ? normalizeHex(stored) : DEFAULT_TASKBAR_ICON_COLOR
+}
+
+function saveTaskbarIconColor(color: string): void {
+  const normalized = normalizeHex(color)
+  localStorage.setItem(TASKBAR_ICON_COLOR_KEY, normalized)
+  scheduleTaskbarIconColor(normalized)
+  const swatch = document.querySelector<HTMLElement>('.taskbar-color-control .swatch-dot')
+  if (swatch) swatch.style.background = normalized
+}
+
+function migrateLegacyTaskbarIconColor(): boolean {
+  if (localStorage.getItem(TASKBAR_ICON_COLOR_KEY)) return false
+  const preset = getPreset(detectActivePreset(config.theme))
+  const colors = config.theme.colors
+  const matchesBaseExceptAccent = Object.entries(preset.tokens).every(([key, value]) =>
+    key === 'accent' || key === 'accent-fg' || colors[key] === undefined || colors[key] === value,
+  )
+  const previousIconColor = colors.accent
+  if (!matchesBaseExceptAccent || !previousIconColor || previousIconColor === preset.tokens.accent) return false
+  localStorage.setItem(TASKBAR_ICON_COLOR_KEY, normalizeHex(previousIconColor))
+  config.theme.colors.accent = preset.tokens.accent
+  config.theme.colors['accent-fg'] = preset.tokens['accent-fg']
+  return true
+}
+
+function applyWindowOpacity(value: number): void {
+  const opacity = Math.max(65, Math.min(100, Math.round(value)))
+  document.documentElement.style.setProperty('--window-opacity', String(opacity / 100))
+  localStorage.setItem(WINDOW_ALPHA_KEY, String(opacity))
+  const label = el('window-opacity-value')
+  if (label) label.textContent = `${opacity}%`
+}
+
+function makeTaskbarIcon(colorHex: string): Uint8Array {
+  const size = 64
+  const rgba = new Uint8Array(size * size * 4)
+  const color = normalizeHex(colorHex)
+  const accentRgb = [1, 3, 5].map(i => Number.parseInt(color.slice(i, i + 2), 16)) as [number, number, number]
+  const setPixel = (x: number, y: number, value: [number, number, number, number]) => {
+    const offset = (y * size + x) * 4
+    rgba.set(value, offset)
+  }
+  const insideRounded = (x: number, y: number, inset: number, radius: number) => {
+    const left = inset, top = inset, right = size - inset - 1, bottom = size - inset - 1
+    const cx = Math.max(left + radius, Math.min(x, right - radius))
+    const cy = Math.max(top + radius, Math.min(y, bottom - radius))
+    return (x - cx) ** 2 + (y - cy) ** 2 <= radius ** 2
+  }
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    if (insideRounded(x, y, 3, 13)) setPixel(x, y, [18, 28, 57, 255])
+    if (insideRounded(x, y, 3, 13) && !insideRounded(x, y, 5, 11)) setPixel(x, y, [...accentRgb, 255])
+  }
+  const markColor = (x: number, y: number): [number, number, number, number] => {
+    const highlight = x < 20 && y < 20 ? 0.25 : 0
+    return [
+      Math.round(accentRgb[0] + (255 - accentRgb[0]) * highlight),
+      Math.round(accentRgb[1] + (255 - accentRgb[1]) * highlight),
+      Math.round(accentRgb[2] + (255 - accentRgb[2]) * highlight),
+      255,
+    ]
+  }
+  for (let y = 8; y < 56; y++) for (let x = 8; x < 56; x++) {
+    const pShape = (x < 56 && y < 44) || (x < 20 && y < 56)
+    const pCounter = x >= 20 && x < 44 && y >= 20 && y < 36
+    if (pShape && !pCounter) setPixel(x, y, markColor(x, y))
+  }
+  return rgba
+}
+
+function scheduleTaskbarIconColor(color: string): void {
+  const normalized = normalizeHex(color)
+  window.clearTimeout(taskbarIconTimer)
+  taskbarIconTimer = window.setTimeout(() => {
+    if (normalized === taskbarIconColor) return
+    void (async () => {
+      let icon: Image | undefined
+      try {
+        icon = await Image.new(makeTaskbarIcon(normalized), 64, 64)
+        await getCurrentWindow().setIcon(icon)
+        taskbarIconColor = normalized
+      } catch {
+        // In browser preview, native window icons are unavailable.
+      } finally {
+        if (icon) await icon.close().catch(() => undefined)
+      }
+    })()
+  }, 180)
+}
 
 /* Application State */
 let boot: Bootstrap
 let config: Config
 let tab: Tab = 'Play'
+let homeMode: 'play' | 'graphics' = 'play'
 let hardware: Hardware | undefined
 let values: Values = {}
 let definitions = new Map<string, Definition>()
@@ -180,7 +288,7 @@ let tokensOpen = false
 let colorSaveTimer: number | undefined
 let copyFeedbackTimer: number | undefined
 let bindingsState: Bindings | undefined
-// Sherex AMD 1.17: the Lafy Music page (launcher `lafy.rs`).
+// Pixeladão 1.17: the Lafy Music page (launcher `lafy.rs`).
 let lafyState: LafySettings | undefined
 let lafyLoading = false
 let lafyError: string | undefined
@@ -197,7 +305,7 @@ let bindingsLoading = false
 let bindingsError: string | undefined
 let bindingsSaveTimer: number | undefined
 let capturingBind: { action: string; index: number | null } | null = null
-// Sherex AMD 2.1.28: TrueKeys' key editor (the Controls tab with TrueKeys on).
+// Pixeladão 2.1.28: TrueKeys' key editor (the Controls tab with TrueKeys on).
 let tkLines: TrueKeyLine[] | null = null
 let tkError: string | undefined
 let tkLoading = false
@@ -278,14 +386,14 @@ function isIntelGpu(): boolean {
 }
 
 function frameGenerationOptions(): SegmentedOption[] {
-  // Sherex AMD: 3×/4× can be picked with every generator again; each makes what it can on this
+  // Pixeladão: 3×/4× can be picked with every generator again; each makes what it can on this
   // GPU (the engine holds the count to it).
   const gen = settingValue('frame_generator')
   const xessNonIntel = gen === 'xess' && !isIntelGpu()
   const fsrWarp = gen === 'fsr'
   if (!xessNonIntel && !fsrWarp) return segmentedTitleControls.frame_generation
   const reason = fsrWarp
-    ? t('AMD FSR makes the middle frame; at 3×/4× Sherex makes the others from the motion vectors (experimental).', 'O FSR da AMD gera o quadro do meio; em 3×/4× o Sherex monta os outros pelos vetores de movimento (experimental).')
+    ? t('AMD FSR makes the middle frame; at 3×/4× the engine creates the others from motion vectors (experimental).', 'O FSR da AMD gera o quadro do meio; em 3×/4× o motor cria os outros pelos vetores de movimento (experimental).')
     : t('Intel XeSS makes 2× on NVIDIA/AMD GPUs (3×/4× on Intel Arc).', 'O XeSS da Intel gera 2× em NVIDIA/AMD (3×/4× nas Intel Arc).')
   return segmentedTitleControls.frame_generation.map(opt =>
     opt.value === '3x' || opt.value === '4x' ? { ...opt, title: reason } : opt,
@@ -574,7 +682,7 @@ function saveTitleSetting(key: string, nextValue: string, label?: string, deboun
   else values[key] = nextValue
   pendingSettingWrites[key] = nextValue
 
-  // Sherex AMD: 3×/4× stay as picked with any generator (the engine makes what the GPU can).
+  // Pixeladão: 3×/4× stay as picked with any generator (the engine makes what the GPU can).
 
   const readable = label ?? definitions.get(key)?.label ?? key
   const valLabel = nextValue === 'default' ? 'Auto' : formatChoiceLabel(nextValue)
@@ -674,11 +782,13 @@ function getPageTitleHtml(): string {
   if (tab === 'Setup') return t('PC <b>Setup</b>', 'Ajuste do <b>PC</b>')
   if (tab === 'Shaders') return t('Preparing <b>shaders</b>', 'Preparando <b>shaders</b>')
   if (tab === 'Saves') return t('Your <b>saves</b>', 'Seus <b>saves</b>')
+  if (tab === 'Customize') return t('Personalize', 'Personalizar')
+  if (tab === 'Info') return t('Information', 'Informações')
   if (tab === 'Settings') return t('Settings', 'Configurações')
   if (tab !== 'Play') return esc(tab)
   if (process?.active && process.kind === 'play') return t('Playing <b>GTA VI</b>', 'Jogando <b>GTA VI</b>')
   if (process?.active && process.kind === 'shaders') return t('Preparing <b>shaders</b>', 'Preparando <b>shaders</b>')
-  if (!ready) return t('Set up <b>Sherex</b>', 'Configure o <b>Sherex</b>')
+  if (!ready) return t('Set up <b>Pixeladão</b>', 'Configure o <b>Pixeladão</b>')
   return t('Ready to <b>play</b>', 'Pronto para <b>jogar</b>')
 }
 
@@ -686,12 +796,16 @@ function getTopbarSubtitle(): string {
   switch (tab) {
     case 'Play':
       return ready
-        ? `Sherex AMD v${boot?.appVersion ?? ''} · base VODKA ${VODKA_BASE} · Quick settings save automatically and apply when the game starts.`
-        : 'Two steps: point Sherex at the game and at vodka.exe. Everything else is set up for you.'
+        ? `Pixeladão v${boot?.appVersion ?? ''} · Configurações rápidas são salvas e aplicadas ao iniciar o jogo.`
+        : 'Two steps: choose the game folder and the bundled engine. Everything else is set up for you.'
     case 'Setup':
       return 'Checks your PC for the usual causes of crashes and low FPS, and fixes them in one click.'
     case 'Settings':
       return 'Synced with settings.ini and the launcher config. Changes save automatically and apply the next time the game starts.'
+    case 'Customize':
+      return t('Choose your colors and adjust the window transparency.', 'Escolha as cores e ajuste a transparência da janela.')
+    case 'Info':
+      return t('Credits, version details, and the fixes made to Pixeladão.', 'Créditos, detalhes da versão e correções feitas no Pixeladão.')
     case 'Runtimes': {
       const verified = packages.filter(p => p.status === 'Verified').length
       return runtimesChecked
@@ -762,6 +876,8 @@ function updatePaletteTrigger(): void {
 }
 
 function updateChrome(): void {
+  const frame = el('app-frame')
+  if (frame) frame.dataset.activeTab = tab
   for (const btn of document.querySelectorAll<HTMLButtonElement>('[data-tab]')) {
     const selected = btn.dataset.tab === tab
     btn.setAttribute('aria-selected', String(selected))
@@ -848,6 +964,7 @@ function updateChrome(): void {
   }
 
   updateHeroButtons()
+  updateHomePrimary()
   updateShaderDrawer()
   updateSyncPill()
   drawUpdateUi()
@@ -983,6 +1100,34 @@ function renderUpscalerModeSelectHtml(id: string, disabled = false): string {
 // The Play/Stop button lives in the footer (updateChrome); the Play page only shows live stats.
 function updateHeroButtons(): void {
   updateHeroLiveReadout()
+}
+
+function updateHomePrimary(): void {
+  const button = el<HTMLButtonElement>('home-primary')
+  const home = document.querySelector<HTMLElement>('.home-screen')
+  if (!button || !home) return
+  const activePlay = !!process?.active && process.kind === 'play'
+  const activeShaders = !!process?.active && process.kind === 'shaders'
+  const graphics = homeMode === 'graphics'
+  home.dataset.homeMode = graphics ? 'graphics' : activePlay ? 'playing' : 'play'
+  for (const modeButton of document.querySelectorAll<HTMLButtonElement>('[data-action="home-mode-play"], [data-action="home-mode-graphics"]')) {
+    modeButton.setAttribute('aria-pressed', String(modeButton.dataset.action === (graphics ? 'home-mode-graphics' : 'home-mode-play')))
+  }
+  if (graphics) {
+    button.disabled = false
+    button.setAttribute('aria-label', 'Abrir configurações gráficas')
+    button.innerHTML = `${pixelLogoSvg('home-logo-mark')}<span class="home-orb-label" id="home-orb-label">GRÁFICOS</span><span class="home-orb-game">— GTA VI —</span><span class="home-orb-arrow" aria-hidden="true">${icons.settings}</span>`
+    return
+  }
+  const label = activePlay ? 'PARAR' : activeShaders ? 'PREPARANDO' : 'JOGAR'
+  button.disabled = (!ready && !activePlay) || activeShaders || starting || stopping || runtimeBusy || updateInstalling
+  button.setAttribute('aria-label', activePlay ? 'Parar o jogo' : activeShaders ? 'Preparação de shaders em andamento' : ready ? 'Iniciar o jogo' : 'Configure a instalação para jogar')
+  button.innerHTML = `${pixelLogoSvg('home-logo-mark')}<span class="home-orb-label" id="home-orb-label">${label}</span><span class="home-orb-game">— GTA VI —</span><span class="home-orb-arrow" aria-hidden="true">${activePlay ? icons.stop : activeShaders ? icons.spark : icons.play}</span>`
+}
+
+function setHomeMode(mode: 'play' | 'graphics'): void {
+  homeMode = mode
+  updateHomePrimary()
 }
 
 function updateHeroLiveReadout(): void {
@@ -1240,7 +1385,7 @@ function renderQuickGraphicsInner(): string {
         !fgOff && gen === 'xess' && !isIntelGpu()
           ? t('Intel XeSS makes 2× on NVIDIA/AMD (3×/4× on Intel Arc).', 'O XeSS gera 2× em NVIDIA/AMD (3×/4× nas Intel Arc).')
           : !fgOff && gen === 'fsr'
-            ? t('AMD FSR: 2× on any GPU; 3×/4× with Sherex frames (experimental).', 'FSR da AMD: 2× em qualquer placa; 3×/4× com quadros do Sherex (experimental).')
+            ? t('AMD FSR: 2× on any GPU; 3×/4× with engine-generated frames (experimental).', 'FSR da AMD: 2× em qualquer placa; 3×/4× com quadros gerados pelo motor (experimental).')
             : 'Inserts generated frames between rendered ones.',
         renderSegmentedHtml('setting', 'frame_generation', fg, frameGenerationOptions()) +
           renderSegmentedHtml('setting', 'frame_generator', gen, segmentedTitleControls.frame_generator, fgOff),
@@ -1263,7 +1408,7 @@ function updateQuickGraphics(): void {
   updateChrome()
 }
 
-/* Sherex AMD: graphics presets (Ultra / Alto / Médio / Baixo), from the launcher's `presets`. */
+/* Pixeladão: graphics presets (Ultra / Alto / Médio / Baixo), from the launcher's `presets`. */
 type PresetTier = 'maximo' | 'ultra' | 'alto' | 'medio' | 'baixo' | 'minimo'
 let graphicsPresets: { recommended: PresetTier; presets: [PresetTier, [string, string][]][] } | null = null
 const RT_KEYS = new Set(['rt_directional_shadows', 'rt_local_shadows', 'rt_lod_light_shadows', 'rt_dynamic_shadows', 'bvh_quality'])
@@ -1369,71 +1514,86 @@ function updateFactsBar(): void {
 }
 
 function renderPlay(): string {
-  if (!ready) {
-    return `
-      <div class="play-stack">
-        ${renderFirstRunSetup()}
-        <footer class="facts-bar" id="play-facts">${renderFactsBarInner()}</footer>
-      </div>`
-  }
+  const missing = packages.filter(pkg => pkg.status !== 'Verified')
+  const active = !!process?.active || starting || runtimeBusy || updateInstalling
+  const tone: HomeTone = process?.failed ? 'error' : active || (ready && !runtimesChecked) ? 'busy' : !ready ? 'setup' : missing.length ? 'warn' : 'ready'
+  const status = process?.active
+    ? process.kind === 'play' ? t('Jogo em execução', 'Jogo em execução') : process.kind === 'shaders' ? t('Preparando shaders', 'Preparando shaders') : t('Aplicando perfil gráfico', 'Aplicando perfil gráfico')
+    : starting ? t('Iniciando jogo', 'Iniciando jogo')
+      : runtimeBusy ? t('Instalando componente', 'Instalando componente')
+        : updateInstalling ? t('Atualizando componentes', 'Atualizando componentes')
+          : !ready ? t('Configuração pendente', 'Configuração pendente')
+            : !runtimesChecked ? t('Verificando dependências', 'Verificando dependências')
+            : runtimesChecked && missing.length ? t('Verifique os componentes', 'Verifique os componentes')
+              : ready ? t('Tudo certo', 'Tudo certo') : t('Verificando instalação', 'Verificando instalação')
+  const statusDetail = process?.active
+    ? process.message
+    : !ready ? t('Configure o jogo e o motor para continuar.', 'Configure o jogo e o motor para continuar.')
+      : !runtimesChecked ? t('Aguarde a verificação dos componentes.', 'Aguarde a verificação dos componentes.')
+      : runtimesChecked && missing.length ? `${missing.length} ${t('component(s) need attention', 'componente(s) precisam de atenção')}`
+        : runtimesChecked ? `${packages.length} ${t('components verified', 'componentes verificados')}`
+          : t('Verificação de dependências em andamento', 'Verificação de dependências em andamento')
+  const shaderBusy = !!process?.active && process.kind === 'shaders'
+  const shaderPercent = process?.done != null && process.total != null && process.total > 0
+    ? `${Math.round((Math.min(process.done, process.total) / process.total) * 100)}%`
+    : ''
+  const runtimeSummary = !runtimesChecked
+    ? t('Verificando dependências…', 'Verificando dependências…')
+    : missing.length ? `${missing.length} ${t('pendente(s)', 'pendente(s)')}`
+      : `${packages.length} ${t('verificados', 'verificados')}`
+
+  const quickSettingsMarkup = `
+    <section class="quick-card gfx-preset" aria-label="Graphics presets" data-no-i18n>
+      <div class="section-head"><h2 class="section-title">${esc(t('Graphics quality', 'Qualidade gráfica'))}</h2></div>
+      <div id="preset-body">${renderPresetInner()}</div>
+    </section>
+    <section class="quick-card" aria-label="Quick graphics settings">
+      <div class="section-head"><h2 class="section-title">${esc(t('Quick settings', 'Configurações rápidas'))}</h2>
+        <button type="button" class="link-btn" data-jump-settings="graphics"><span>${esc(t('All settings', 'Todas as configurações'))}</span>${icons.arrowRight}</button>
+      </div>
+      <div id="quick-graphics-body">${renderQuickGraphicsInner()}</div>
+    </section>`
+
+  const page = renderHome({
+    appVersion: boot?.appVersion ?? '0.1.0',
+    gameName: config.paths.gameDir ? baseName(config.paths.gameDir) : 'GTA VI',
+    gamePath: config.paths.gameDir,
+    enginePath: config.paths.larpExe,
+    gpu: hardware?.gpu ? compactGpuName(hardware.gpu) : '',
+    runtimeSummary,
+    status,
+    statusDetail,
+    tone,
+    shaderStatus: shaderBusy ? `${t('Preparando', 'Preparando')}${shaderPercent ? ` · ${shaderPercent}` : ''}` : ready ? t('Disponível antes de jogar', 'Disponível antes de jogar') : t('Aguardando configuração', 'Aguardando configuração'),
+    shaderDescription: shaderBusy ? t('Acompanhe o progresso da preparação.', 'Acompanhe o progresso da preparação.') : t('Prepare os shaders antes de iniciar o jogo.', 'Prepare os shaders antes de iniciar o jogo.'),
+    setupMarkup: renderFirstRunSetup(),
+    quickSettingsMarkup,
+    ready,
+    playing: !!process?.active && process.kind === 'play',
+    shadersBusy: shaderBusy,
+  })
 
   return `
     <div class="play-stack">
+      ${page}
       <section class="live-panel" id="hero-telemetry" aria-label="Live game stats" hidden>
-        <div class="live-stat">
-          <span class="live-stat-label">Frame rate</span>
-          <span class="live-stat-val" id="telemetry-fps">—</span>
-        </div>
-        <div class="live-stat">
-          <span class="live-stat-label">Frame time</span>
-          <span class="live-stat-val" id="telemetry-ms">—</span>
-        </div>
-        <div class="live-stat">
-          <span class="live-stat-label">Session</span>
-          <span class="live-stat-val" id="telemetry-elapsed">00:00</span>
-        </div>
+        <div class="live-stat"><span class="live-stat-label">Frame rate</span><span class="live-stat-val" id="telemetry-fps">—</span></div>
+        <div class="live-stat"><span class="live-stat-label">Frame time</span><span class="live-stat-val" id="telemetry-ms">—</span></div>
+        <div class="live-stat"><span class="live-stat-label">Session</span><span class="live-stat-val" id="telemetry-elapsed">00:00</span></div>
       </section>
-        <div class="shader-drawer" id="shader-drawer" aria-label="Shader preparation" hidden>
-          <div class="shader-drawer-top">
-            <div class="shader-drawer-title">
-              <span class="dot live"></span>
-              <span>Preparing Shaders</span>
-              <span class="shader-drawer-msg" id="shader-msg">Starting…</span>
-            </div>
-            <div class="shader-drawer-right">
-              <span class="shader-pct" id="shader-pct">…</span>
-              <button type="button" class="btn sm" id="shader-cancel" data-action="stop-process">Cancel</button>
-            </div>
-          </div>
-          <div class="progress-track indeterminate" id="shader-track" role="progressbar" aria-label="Shader preparation progress">
-            <div class="progress-fill" id="shader-fill"></div>
-          </div>
-          <dl class="shader-counters">
-            <div class="shader-counter"><dt>Translated</dt><dd id="shader-c-translated">—</dd></div>
-            <div class="shader-counter"><dt>Cached</dt><dd id="shader-c-cached">—</dd></div>
-            <div class="shader-counter"><dt>Pipelines</dt><dd id="shader-c-pipelines">—</dd></div>
-            <div class="shader-counter"><dt>Elapsed</dt><dd id="shader-c-elapsed">00:00</dd></div>
-          </dl>
+      <div class="shader-drawer home-shader-progress" id="shader-drawer" aria-label="Shader preparation" hidden>
+        <div class="shader-drawer-top">
+          <div class="shader-drawer-title"><span class="dot live"></span><span>Preparing Shaders</span><span class="shader-drawer-msg" id="shader-msg">Starting…</span></div>
+          <div class="shader-drawer-right"><span class="shader-pct" id="shader-pct">…</span><button type="button" class="btn sm" id="shader-cancel" data-action="stop-process">Cancel</button></div>
         </div>
-
-      <section class="quick-card gfx-preset" aria-label="Graphics presets" data-no-i18n>
-        <div class="section-head">
-          <h2 class="section-title">${esc(t('Graphics quality', 'Qualidade gráfica'))}</h2>
-        </div>
-        <div id="preset-body">${renderPresetInner()}</div>
-      </section>
-
-      <section class="quick-card" aria-label="Quick graphics settings">
-        <div class="section-head">
-          <h2 class="section-title">Quick settings</h2>
-          <button type="button" class="link-btn" data-jump-settings="graphics">
-            <span>All settings</span>${icons.arrowRight}
-          </button>
-        </div>
-        <div id="quick-graphics-body">${renderQuickGraphicsInner()}</div>
-      </section>
-
-      <footer class="facts-bar" id="play-facts">${renderFactsBarInner()}</footer>
+        <div class="progress-track indeterminate" id="shader-track" role="progressbar" aria-label="Shader preparation progress"><div class="progress-fill" id="shader-fill"></div></div>
+        <dl class="shader-counters">
+          <div class="shader-counter"><dt>Translated</dt><dd id="shader-c-translated">—</dd></div>
+          <div class="shader-counter"><dt>Cached</dt><dd id="shader-c-cached">—</dd></div>
+          <div class="shader-counter"><dt>Pipelines</dt><dd id="shader-c-pipelines">—</dd></div>
+          <div class="shader-counter"><dt>Elapsed</dt><dd id="shader-c-elapsed">00:00</dd></div>
+        </dl>
+      </div>
     </div>`
 }
 
@@ -1665,14 +1825,14 @@ function renderUpscalingCallout(): string {
   const stack = dlssFgStackState()
 
   if (!nvidia) {
-    // Sherex AMD 2.1.28: XeSS frame generation beyond 2x on AMD, through the MFG Unlocker's XeMFG standalone.
+    // Pixeladão 2.1.28: XeSS frame generation beyond 2x on AMD, through the MFG Unlocker's XeMFG standalone.
     const xemfg = config.launch.useMfgUnlocker
     const xemfgCallout = `
       <div class="callout" role="note">
         <div class="callout-body">
           <span class="callout-icon">${icons.info}</span>
           <p class="callout-text">
-            <strong>XeSS acima de 2x (XeMFG, experimental):</strong> o MFG-Unlocker 1.7.3 (dashdogy, MIT) gera até 6 quadros por quadro do jogo com o XeSS FG da Intel. Ligado, a geração de quadros do Sherex fica desligada e, na primeira vez, o menu dele abre sozinho no jogo: marque <strong>XeMFG standalone</strong> e escolha o modo (3x a 6x); <strong>Backspace</strong> abre o menu de novo. Em placa AMD o próprio autor chama de experimental: se a tela travar, piscar ou o jogo cair, desligue aqui. A licença do XeSS da Intel não permite alterar o funcionamento dele: use por sua conta.
+            <strong>XeSS acima de 2x (XeMFG, experimental):</strong> o MFG-Unlocker 1.7.3 (dashdogy, MIT) gera até 6 quadros por quadro do jogo com o XeSS FG da Intel. Ligado, a geração de quadros do Pixeladão fica desligada e, na primeira vez, o menu dele abre sozinho no jogo: marque <strong>XeMFG standalone</strong> e escolha o modo (3x a 6x); <strong>Backspace</strong> abre o menu de novo. Em placa AMD o próprio autor chama de experimental: se a tela travar, piscar ou o jogo cair, desligue aqui. A licença do XeSS da Intel não permite alterar o funcionamento dele: use por sua conta.
           </p>
         </div>
         <div class="callout-actions">
@@ -1871,7 +2031,7 @@ function mouseButtonToToken(button: number): string | null {
   }
 }
 
-/** Sherex AMD 1.17: files of the package an update by an older launcher left out (the kerosene and
+/** Pixeladão 1.17: files of the package an update by an older launcher left out (the kerosene and
  *  lafy folders): offer to install this version again, which now brings them. */
 async function checkPackageMissing(): Promise<void> {
   let missing: string[] = []
@@ -1889,7 +2049,7 @@ async function checkPackageMissing(): Promise<void> {
   )
 }
 
-/** Sherex AMD 2.0: after an update confirmed with the clean (the mark), the cache goes and the shaders are
+/** Pixeladão 2.0: after an update confirmed with the clean (the mark), the cache goes and the shaders are
  *  prepared at once; a config of a launcher before 2.0 (an older cache generation) with a cache is asked. */
 async function checkCacheEpoch(): Promise<void> {
   let check: { mark: boolean; oldEpoch: boolean; hasCache: boolean; epoch: number }
@@ -1904,7 +2064,7 @@ async function checkCacheEpoch(): Promise<void> {
     return
   }
   if (!check.oldEpoch) return
-  // Sherex AMD 2.0.28: another start notice (the package's missing files) goes first; this one asks at the next start.
+  // Pixeladão 2.0.28: another start notice (the package's missing files) goes first; this one asks at the next start.
   if (notice) return
   if (!check.hasCache) {
     config.launch.cacheEpoch = check.epoch
@@ -1912,7 +2072,7 @@ async function checkCacheEpoch(): Promise<void> {
     return
   }
   setNotice(
-    `Esta versão do Sherex AMD (v${boot?.appVersion ?? ''}) traz um motor novo e precisa APAGAR O CACHE de shaders e pipelines e PREPARAR OS SHADERS DE NOVO para funcionar direito (a primeira preparação demora alguns minutos). Os seus saves, as configurações e o F10 ficam. Fazer agora?`,
+    `Esta versão do Pixeladão (v${boot?.appVersion ?? ''}) traz um motor novo e precisa APAGAR O CACHE de shaders e pipelines e PREPARAR OS SHADERS DE NOVO para funcionar direito (a primeira preparação demora alguns minutos). Os seus saves, as configurações e o F10 ficam. Fazer agora?`,
     false,
     [
       { label: 'Limpar e preparar agora', action: 'cache-clean', primary: true },
@@ -1923,7 +2083,7 @@ async function checkCacheEpoch(): Promise<void> {
 
 let cacheEpochNow = 0
 
-/** Sherex AMD 2.0: the cache removed, the generation saved, and the shaders prepared. */
+/** Pixeladão 2.0: the cache removed, the generation saved, and the shaders prepared. */
 async function cleanCacheAndPrepare(): Promise<void> {
   if (isBusyProcess() || runtimeBusy) {
     setNotice('Feche o jogo para limpar o cache e preparar os shaders.', true)
@@ -1941,7 +2101,7 @@ async function cleanCacheAndPrepare(): Promise<void> {
   await launchProcess('shaders')
 }
 
-/** Sherex AMD 1.17: the paging file on a PC with little RAM (fixed 28 GB on the SSD), once a start
+/** Pixeladão 1.17: the paging file on a PC with little RAM (fixed 28 GB on the SSD), once a start
  *  of the launcher, until the player says "Agora não" for that same problem. */
 const PAGEFILE_LATER_KEY = 'sherex.pagefileLater'
 let pagefileNoticeKey = ''
@@ -1965,7 +2125,7 @@ async function checkPagefile(): Promise<void> {
   )
 }
 
-/** Sherex AMD 1.17: reads the Lafy Music radio's settings beside vodka.exe. */
+/** Pixeladão 1.17: reads the Lafy Music radio's settings beside vodka.exe. */
 async function refreshLafy(): Promise<void> {
   lafyLoading = true
   lafyError = undefined
@@ -1979,7 +2139,7 @@ async function refreshLafy(): Promise<void> {
   if (tab === 'Settings' && settingsTab === 'music') drawSettingsTabContent()
 }
 
-/** Sherex AMD 1.17: what the Lafy Music page's fields say now. */
+/** Pixeladão 1.17: what the Lafy Music page's fields say now. */
 function lafyFromForm(): LafySettings | undefined {
   if (!lafyState) return undefined
   const value = (id: string): string => el<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(id)?.value ?? ''
@@ -1995,7 +2155,7 @@ function lafyFromForm(): LafySettings | undefined {
   }
 }
 
-/** Sherex AMD 1.17: the page's fields changed: keep them and save them (at once, or after typing stops). */
+/** Pixeladão 1.17: the page's fields changed: keep them and save them (at once, or after typing stops). */
 function lafyEdited(now: boolean): void {
   if (!el('lafy-links')) return
   const form = lafyFromForm()
@@ -2007,7 +2167,7 @@ function lafyEdited(now: boolean): void {
   lafySaveTimer = window.setTimeout(() => void saveLafy(), now ? 0 : 800)
 }
 
-/** Sherex AMD 1.17: writes what the page holds to the Lafy's files, if it changed (also before Play). */
+/** Pixeladão 1.17: writes what the page holds to the Lafy's files, if it changed (also before Play). */
 function saveLafy(): Promise<void> {
   if (lafySaveTimer !== undefined) {
     window.clearTimeout(lafySaveTimer)
@@ -2036,7 +2196,7 @@ function saveLafy(): Promise<void> {
   return lafySaving
 }
 
-/** Sherex AMD 1.17: the "Começar tocando" choices (the named YouTube links among them). */
+/** Pixeladão 1.17: the "Começar tocando" choices (the named YouTube links among them). */
 function lafyStartOptions(s: LafySettings): string {
   const starts: [string, string][] = [
     ['', 'A última que tocou'],
@@ -2048,7 +2208,7 @@ function lafyStartOptions(s: LafySettings): string {
   return starts.map(([v, label]) => `<option value="${esc(v)}"${v === s.start ? ' selected' : ''}>${esc(label)}</option>`).join('')
 }
 
-/** Sherex AMD 1.17: the YouTube links that have a name (`Name=link`), for the start source list. */
+/** Pixeladão 1.17: the YouTube links that have a name (`Name=link`), for the start source list. */
 function lafyNamedLinks(links: string): string[] {
   return links
     .split(/\r?\n/)
@@ -2071,7 +2231,7 @@ function renderLafySwitch(id: string, label: string, desc: string, on: boolean):
     </div>`
 }
 
-/** Sherex AMD 1.17: the Lafy Music page: the option, the songs' folder, the YouTube links, the source the
+/** Pixeladão 1.17: the Lafy Music page: the option, the songs' folder, the YouTube links, the source the
  *  radio starts on and the Spotify / YouTube switches. */
 function renderLafyTab(): string {
   const toggle = renderFieldByKey('lafyMusic')
@@ -2247,7 +2407,7 @@ function renderAppearanceSection(): string {
             <div class="setting-label-row">
               <span class="setting-label">Color Theme</span>
             </div>
-            <p class="setting-desc">Applies to the VODKA launcher and all in-game overlays (F9 performance HUD, F10 menu, pipeline progress). Default: Ember.</p>
+        <p class="setting-desc">${esc(t('Applies to Pixeladão and its in-game overlays (F9 performance HUD, F10 menu, pipeline progress). Default: Pixeladão.', 'Aplica-se ao Pixeladão e às sobreposições no jogo (HUD F9, menu F10 e progresso dos pipelines). Padrão: Pixeladão.'))}</p>
           </div>
           <div class="setting-control-cell">
             <div class="theme-presets-inline">${chips}</div>
@@ -2274,7 +2434,77 @@ function renderAppearanceSection(): string {
     </div>`
 }
 
-/** Sherex AMD 2.1.28: the names TrueKeys gives its sections, for the editor's picker. */
+function renderCustomize(): string {
+  const opacity = readWindowOpacity()
+  const iconColor = readTaskbarIconColor()
+  return `
+    <div class="customize-page">
+      <section class="customize-intro card">
+        <span class="customize-kicker">PIXELADÃO STUDIO</span>
+        <h2>Deixe o launcher com a sua cara</h2>
+      <p>${esc(t('Choose a palette, adjust the colors, and control how much of your desktop shows through the window.', 'Escolha uma paleta, ajuste as cores e controle quanto do desktop aparece através da janela.'))}</p>
+      </section>
+      ${renderAppearanceSection()}
+      <section class="transparency-section taskbar-color-section">
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-label-row"><label class="setting-label" for="taskbar-icon-color-picker">Cor do ícone</label></div>
+            <p class="setting-desc">Muda somente o ícone do launcher; as cores dos botões e da marca permanecem iguais.</p>
+          </div>
+          <div class="setting-control-cell taskbar-color-control">
+            <span class="swatch-dot" aria-hidden="true" style="background:${iconColor}"></span>
+            <input id="taskbar-icon-color-picker" type="color" value="${iconColor}" aria-label="Cor do ícone do launcher">
+          </div>
+        </div>
+      </section>
+      <section class="adv-section transparency-section">
+        <h3 class="adv-section-title">Transparência da janela</h3>
+        <div class="setting-row">
+          <div class="setting-info">
+            <div class="setting-label-row"><label class="setting-label" for="window-opacity">Transparência</label></div>
+            <p class="setting-desc">O ajuste fica salvo neste computador. Em 100%, o fundo fica sólido.</p>
+          </div>
+          <div class="setting-control-cell opacity-control">
+            <input id="window-opacity" type="range" min="65" max="100" step="1" value="${opacity}" aria-label="Transparência da janela">
+            <output id="window-opacity-value" for="window-opacity">${opacity}%</output>
+          </div>
+        </div>
+      </section>
+    </div>`
+}
+
+const FIXED_ITEMS = [
+  'Corrigida a sobreposição do nome do launcher com o botão Jogar.',
+  'Ajustada a posição do indicador de versão e status no topo.',
+  'Separada a cor do ícone das cores do tema e dos botões.',
+]
+
+function renderInfo(): string {
+  return `
+    <div class="info-page">
+      <section class="info-credits card">
+        <span class="customize-kicker">PIXELADÃO</span>
+        <h2>Créditos</h2>
+        <p class="thanks-lead">O Pixeladão ${esc(boot?.appVersion ?? '0.1.0')} integra e adapta projetos de código aberto:</p>
+        <ul class="info-project-list">
+          <li><strong>Pixeladão</strong><span>Base de otimização gráfica e preparação dos arquivos.</span></li>
+          <li><strong>VODKA</strong><span>Motor utilizado para iniciar o jogo.</span></li>
+          <li><strong>LARP</strong><span>Runtime integrado ao fluxo de inicialização.</span></li>
+        </ul>
+        <p class="thanks-all">Créditos completos e licenças acompanham os respectivos projetos e arquivos de distribuição.</p>
+      </section>
+      <section class="info-fixes card">
+        <div class="info-section-head">
+          <div><span class="customize-kicker">HISTÓRICO</span><h2>Correções e melhorias</h2></div>
+          <span class="info-version">v${esc(boot?.appVersion ?? '0.1.0')}</span>
+        </div>
+        <ul class="info-fix-list">${FIXED_ITEMS.map(item => `<li><span class="info-fix-check">${icons.check}</span><span>${esc(item)}</span></li>`).join('')}</ul>
+        <p class="info-fix-note">Novas correções entram aqui conforme forem sendo feitas.</p>
+      </section>
+    </div>`
+}
+
+/** Pixeladão 2.1.28: the names TrueKeys gives its sections, for the editor's picker. */
 const TK_SECTION_NAMES: Record<string, string> = {
   common: 'Sempre', foot: 'A pé', aim: 'Mirando', wheel: 'Roda de armas', pool_ball: 'Sinuca (bola)', pool_cue: 'Sinuca (taco)',
   vehicle: 'Veículos (todos)', car: 'Carro', motorbike: 'Moto', bicycle: 'Bicicleta', boat: 'Barco', heli: 'Helicóptero',
@@ -2282,7 +2512,7 @@ const TK_SECTION_NAMES: Record<string, string> = {
   talk: 'Conversa', menu: 'Menus e pausa', map: 'Mapa', minigame: 'Minigames',
 }
 
-/** Sherex AMD 2.1.28: TrueKeys' name for a key pressed (its `crates/controls/src/config.rs` names). */
+/** Pixeladão 2.1.28: TrueKeys' name for a key pressed (its `crates/controls/src/config.rs` names). */
 function tkKeyName(event: KeyboardEvent): string | null {
   const c = event.code
   if (/^Key[A-Z]$/.test(c)) return c.slice(3)
@@ -2302,7 +2532,7 @@ function tkKeyName(event: KeyboardEvent): string | null {
   return names[c] ?? null
 }
 
-/** Sherex AMD 2.1.28: TrueKeys' name for a mouse button. */
+/** Pixeladão 2.1.28: TrueKeys' name for a mouse button. */
 function tkMouseName(button: number): string | null {
   return ['Mouse1', 'Mouse3', 'Mouse2', 'Mouse4', 'Mouse5'][button] ?? null
 }
@@ -2378,7 +2608,7 @@ function renderTrueKeysEditor(): string {
 }
 
 function renderKeybindsTab(): string {
-  // Sherex AMD 2.1.28: with TrueKeys on, its keys are the ones that count.
+  // Pixeladão 2.1.28: with TrueKeys on, its keys are the ones that count.
   if (config.launch.trueKeys) {
     if (!tkLines && !tkLoading && !tkError) void loadTrueKeys()
     return renderTrueKeysEditor()
@@ -2464,9 +2694,9 @@ function renderKeybindsTab(): string {
     })
     .join('')
 
-  // Sherex AMD 1.17: these keys only count with "Teclado e mouse no jogo" on (LARP_MNK=1); players
+  // Pixeladão 1.17: these keys only count with "Teclado e mouse no jogo" on (LARP_MNK=1); players
   // changed them with it off and saw nothing change in the game.
-  // Sherex AMD 2.0.29: with TrueKeys on these keys are not the ones that count: its truekeys.ini is.
+  // Pixeladão 2.0.29: with TrueKeys on these keys are not the ones that count: its truekeys.ini is.
   const mnkOff = config.launch.trueKeys
     ? `<div class="setting-row" style="border:1px solid var(--accent, #6aa3ff);border-radius:8px;padding:10px 12px;margin-bottom:12px">
         <div class="setting-info">
@@ -3085,7 +3315,7 @@ function formatPlainLog(line: StoredLogLine): string {
   return `[${line.timestamp}] [${line.source}] ${line.text}\n`
 }
 
-/** Sherex AMD 1.17: the level of a game line. The engine writes every log line (INFO, WARN, ERROR)
+/** Pixeladão 1.17: the level of a game line. The engine writes every log line (INFO, WARN, ERROR)
  *  to stderr, so the stream said "ERR" for all of them and players took the frame-time notes
  *  ("hitch: frame interval exceeded threshold") for errors. A stderr line without a level (a
  *  panic, a crash report) is still an error. */
@@ -3201,7 +3431,7 @@ function appendConsoleLines(lines: StoredLogLine[], reset = false): void {
   }
 }
 
-/** Sherex AMD: the last session ended in a crash, and the launcher was closed (or its page
+/** Pixeladão: the last session ended in a crash, and the launcher was closed (or its page
  *  reloaded) since: its crash report goes back in the console. */
 async function showLastCrash(): Promise<void> {
   const last = await invoke<LastCrash | null>('last_crash').catch(() => null)
@@ -3384,6 +3614,18 @@ function renderPane(): void {
     case 'Saves':
       pane.innerHTML = renderSaves()
       break
+    case 'Customize':
+      pane.innerHTML = renderCustomize()
+      {
+        const opacity = el<HTMLInputElement>('window-opacity')
+        const iconColor = el<HTMLInputElement>('taskbar-icon-color-picker')
+        opacity?.addEventListener('input', () => applyWindowOpacity(Number(opacity.value)))
+        iconColor?.addEventListener('input', () => saveTaskbarIconColor(iconColor.value))
+      }
+      break
+    case 'Info':
+      pane.innerHTML = renderInfo()
+      break
     case 'Settings':
       pane.innerHTML = renderSettings()
       drawSettingsTabContent()
@@ -3545,7 +3787,7 @@ async function pickPath(key: keyof Paths | 'mfgUnlocker'): Promise<void> {
 }
 
 /* ============================================================================
- * Sherex AMD: the "Preparing shaders" tab. Play prepares the game's shaders first while
+ * Pixeladão: the "Preparing shaders" tab. Play prepares the game's shaders first while
  * they were not prepared to the end for this install, game and driver (`shaders_prepared`),
  * then starts the game; "Cancel and play" starts it at once (the game makes what is missing).
  * It is a tab of the rail while the preparation runs, not a window over the launcher: the
@@ -3602,7 +3844,7 @@ function prepTimeLeft(phase: 'scan' | 'translate' | 'pipelines', done: number, t
 /** Where the preparation is: its stage, its bar (0–100, null while nothing is counted) and the line under it. */
 function prepProgress(): { stage: string; pct: number | null; counts: string } {
   const p = process?.kind === 'shaders' ? process : undefined
-  // Sherex AMD: after the shaders, the game's pipelines (a shader with its draw state; the game
+  // Pixeladão: after the shaders, the game's pipelines (a shader with its draw state; the game
   // makes ~96,000 of them from ~26,000 shaders), the ones its earlier runs listed.
   if (p?.pipelinesTotal) {
     const done = Math.min(p.pipelines ?? 0, p.pipelinesTotal)
@@ -3782,11 +4024,11 @@ async function launchProcess(kind: ProcessKind): Promise<void> {
     await flushSettingWrites()
     await Promise.all([configQueue, settingsQueue])
     if (kind === 'play') await saveLafy()
-    // Sherex AMD: the language the launcher shows is the one the menu over the game (F10) speaks.
+    // Pixeladão: the language the launcher shows is the one the menu over the game (F10) speaks.
     await invoke<void>('start_process', { config, kind, changes: {}, lang })
   } catch (error) {
     telemetry.startedAt = null
-    // Sherex AMD: the preparation did not start; its window shows nothing to wait for.
+    // Pixeladão: the preparation did not start; its window shows nothing to wait for.
     if (kind === 'shaders') closePrep()
     setNotice(error, true)
   } finally {
@@ -4390,7 +4632,7 @@ function savesFound(source: SaveSource): void {
 }
 
 /**
- * Sherex AMD: the save in use, the library and the picked folder first (a moment), then, with
+ * Pixeladão: the save in use, the library and the picked folder first (a moment), then, with
  * `wholePc`, every drive; each save found there shows up as it is found (`savesFound`), so one can
  * be chosen while the search goes on.
  */
@@ -4447,15 +4689,23 @@ function renderSetup(): string {
 
 function selectTab(next: Tab, focus = false): void {
   if (tab !== next) {
-    tab = next
-    if (notice && !notice.error) setNotice()
-    renderPane()
-    const canvas = el('canvas')
-    if (canvas) canvas.scrollTop = 0
-    if (tab === 'Settings' || tab === 'Play') void refreshSettings()
-    if (tab === 'Runtimes' && !runtimeBusy) void refreshRuntimes()
-    if (tab === 'Setup') void refreshSetup()
-    if (tab === 'Saves' && !savesOverview) void refreshSaves(true)
+    const changeView = () => {
+      tab = next
+      if (notice && !notice.error) setNotice()
+      renderPane()
+      const canvas = el('canvas')
+      if (canvas) canvas.scrollTop = 0
+      if (tab === 'Settings' || tab === 'Play') void refreshSettings()
+      if (tab === 'Runtimes' && !runtimeBusy) void refreshRuntimes()
+      if (tab === 'Setup') void refreshSetup()
+      if (tab === 'Saves' && !savesOverview) void refreshSaves(true)
+    }
+    const viewDocument = document as Document & { startViewTransition?: (callback: () => void) => unknown }
+    if (viewDocument.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      viewDocument.startViewTransition.call(document, changeView)
+    } else {
+      changeView()
+    }
   }
   if (focus) el('tab-' + next)?.focus()
 }
@@ -4517,6 +4767,22 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
     case 'topbar-launch':
       if (process?.active) await stopProcess()
       else await playWithShaders()
+      break
+    case 'home-mode-play':
+      setHomeMode('play')
+      break
+    case 'home-mode-graphics':
+      setHomeMode('graphics')
+      break
+    case 'home-primary':
+      if (homeMode === 'graphics') {
+        settingsTab = 'graphics'
+        selectTab('Settings')
+      } else if (process?.active && process.kind === 'play') {
+        await stopProcess()
+      } else if (!process?.active && ready) {
+        await playWithShaders()
+      }
       break
     case 'stop-process':
       await stopProcess()
@@ -4769,9 +5035,6 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
       if (tier === 'maximo' || tier === 'ultra' || tier === 'alto' || tier === 'medio' || tier === 'baixo' || tier === 'minimo') applyPreset(tier)
       break
     }
-    case 'open-clean':
-      toggleClean(true)
-      break
     case 'close-clean':
       toggleClean(false)
       break
@@ -4834,30 +5097,8 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
   }
 }
 
-/* ============================================================================
- * Auto-Updater (GitHub Releases, git.gtahub.st mirror)
- * ============================================================================ */
-
-/** Sherex AMD: an update found while the game (or a preparation) ran, installed once it ends. */
-let autoUpdatePending = false
-
-/** Sherex AMD: with automatic updates on, installs a found update now or once nothing runs. */
-function maybeAutoUpdate(): void {
-  // A release older than the installed one, named for this PC, goes in only when asked.
-  if (!config?.launch.autoUpdate || !updateInfo?.updateAvailable || updateInfo.downgrade || updateInstalling) return
-  // Sherex AMD: the other edition (Sherex RDNA / Sherex AMD) goes in only when picked by hand.
-  if (updateInfo.edition && updateInfo.edition !== updateInfo.currentEdition) return
-  if (isBusyProcess() || runtimeBusy || prep.open) {
-    autoUpdatePending = true
-    return
-  }
-  autoUpdatePending = false
-  setNotice(`Atualizando automaticamente para o Sherex AMD v${updateInfo.latestVersion}…`)
-  void installUpdate()
-}
-
 function drawUpdateUi(): void {
-  const version = boot?.appVersion || '0.2.0'
+  const version = boot?.appVersion || '0.1.0'
   drawVerChip()
   drawVersionsProgress()
   const railBtn = el<HTMLButtonElement>('rail-update-btn')
@@ -4876,30 +5117,25 @@ function drawUpdateUi(): void {
         ? t(`Switch to v${updateInfo.latestVersion}`, `Trocar para v${updateInfo.latestVersion}`)
         : t(`Update to v${updateInfo.latestVersion}`, `Atualizar para v${updateInfo.latestVersion}`)
       railBtn.title = t(
-        `Sherex AMD v${updateInfo.latestVersion}${updateInfo.recommended ? ', the best one for your PC,' : ''} on GitHub: downloads, checks and reopens`,
-        `Sherex AMD v${updateInfo.latestVersion}${updateInfo.recommended ? ', a melhor para o seu PC,' : ''} no GitHub: baixa, confere e reabre`,
+        `Pixeladão v${updateInfo.latestVersion}${updateInfo.recommended ? ', recomendado para este PC,' : ''}: baixar e instalar versão manualmente`,
+        `Pixeladão v${updateInfo.latestVersion}${updateInfo.recommended ? ', recomendado para este PC,' : ''}: baixar e instalar versão manualmente`,
       )
     } else {
       railBtn.textContent = 'Procurar atualização'
-      railBtn.title = `Sherex AMD v${version} · base VODKA ${VODKA_BASE}: procura versão nova no GitHub`
+      railBtn.title = `Pixeladão v${version}: verificar atualizações manualmente`
     }
-  }
-  const auto = el<HTMLInputElement>('rail-auto-update')
-  if (auto && config) {
-    auto.checked = config.launch.autoUpdate !== false
-    auto.disabled = updateInstalling
   }
   const share = el<HTMLInputElement>('rail-share-logs')
   if (share && config) share.checked = config.launch.shareLogs !== false
-  // Sherex AMD: the release for this PC (sherex-compat.json) and why.
+  // Pixeladão: the release for this PC (sherex-compat.json) and why.
   const best = el('rail-best')
   if (best && updateInfo?.suggestRdna && !updateInfo.recommended) {
-    // Sherex AMD: an older AMD card: Sherex RDNA is the version for it (picked in Versions).
+    // Pixeladão: an older AMD card: Pixeladão RDNA is the version for it (picked in Versions).
     best.hidden = false
-    best.textContent = t('Best for your card: Sherex RDNA (see Versions)', 'Ideal para sua placa: Sherex RDNA (veja Versões)')
+    best.textContent = t('Best for your card: Pixeladão RDNA (see Versions)', 'Ideal para sua placa: Pixeladão RDNA (veja Versões)')
     best.title = t(
-      'Your card has no mesh shaders or hardware ray tracing; Sherex RDNA is made for it. Installed only when you pick it.',
-      'Sua placa não tem mesh shaders nem ray tracing em hardware; o Sherex RDNA é feito para ela. Só é instalado quando você escolhe.',
+      'Your card has no mesh shaders or hardware ray tracing; Pixeladão RDNA is made for it. Installed only when you pick it.',
+      'Sua placa não tem mesh shaders nem ray tracing em hardware; o Pixeladão RDNA é feito para ela. Só é instalado quando você escolhe.',
     )
   } else if (best) {
     const why = updateInfo?.recommended ? t(updateInfo.whyEn, updateInfo.whyPt) : ''
@@ -4949,8 +5185,8 @@ function drawUpdateUi(): void {
     const why = updateInfo.recommended ? t(updateInfo.whyEn, updateInfo.whyPt) : ''
     const head = updateInfo.recommended
       ? t(
-          `Sherex AMD v${updateInfo.latestVersion} is the best version for your PC`,
-          `Sherex AMD v${updateInfo.latestVersion} é a melhor versão para o seu PC`,
+          `Pixeladão v${updateInfo.latestVersion} is the best version for your PC`,
+          `Pixeladão v${updateInfo.latestVersion} é a melhor versão para o seu PC`,
         )
       : updateInfo.prerelease
         ? t(
@@ -4980,14 +5216,14 @@ function drawUpdateUi(): void {
   }
 }
 
-/** Sherex AMD: the test channel is on (test releases offered by the updater). */
+/** Pixeladão: the test channel is on (test releases offered by the updater). */
 function testChannel(): boolean {
   return config?.launch.updateChannel === 'test'
 }
 
-const editionName = (edition: string): string => (edition === 'rdna' ? 'Sherex RDNA' : 'Sherex AMD')
+const editionName = (_edition: string): string => 'Pixeladão'
 
-/** Sherex AMD: the version catalog (older, test and both editions): a pop-up over the window. */
+/** Pixeladão: the version catalog (older, test and both editions): a pop-up over the window. */
 let versionsOpen = false
 let versionsList: ReleaseEntry[] | null = null
 let versionsError = ''
@@ -4997,7 +5233,7 @@ let versionsArmTimer = 0
 let versionsFilter: 'all' | 'stable' | 'test' | 'rdna' = 'all'
 /** The version being installed from the catalog. */
 let versionsInstalling: string | null = null
-/** Sherex AMD: the "Limpeza total" window. */
+/** Pixeladão: the "Limpeza total" window. */
 let cleanOpen = false
 let cleanKeepSaves = true
 let cleanArmed = false
@@ -5079,13 +5315,13 @@ function drawVersions(): void {
   const suggestion =
     edition === 'rdna'
       ? t(
-          'You are on Sherex RDNA, the version for older AMD cards (RX 5000, RX 580 and older). It updates only to Sherex RDNA releases.',
-          'Você está no Sherex RDNA, a versão para placas AMD mais antigas (RX 5000, RX 580 e anteriores). Ele só atualiza para versões Sherex RDNA.',
+          'You are on Pixeladão RDNA, the version for older AMD cards (RX 5000, RX 580 and older). It updates only to Pixeladão RDNA releases.',
+          'Você está no Pixeladão RDNA, a versão para placas AMD mais antigas (RX 5000, RX 580 e anteriores). Ele só atualiza para versões Pixeladão RDNA.',
         )
       : updateInfo?.suggestRdna
         ? t(
-            'Your card is an older AMD one: Sherex RDNA is the version made for it (in test). It is never installed by itself.',
-            'Sua placa é uma AMD mais antiga: o Sherex RDNA é a versão feita para ela (em teste). Ela nunca é instalada sozinha.',
+            'Your card is an older AMD one: Pixeladão RDNA is the version made for it (in test). It is never installed by itself.',
+            'Sua placa é uma AMD mais antiga: o Pixeladão RDNA é a versão feita para ela (em teste). Ela nunca é instalada sozinha.',
           )
         : ''
   const all = versionsList ?? []
@@ -5106,7 +5342,7 @@ function drawVersions(): void {
       ['all', t('All', 'Todas')],
       ['stable', t('Stable', 'Estáveis')],
       ['test', t('Test', 'Teste')],
-      ['rdna', 'Sherex RDNA'],
+      ['rdna', 'Pixeladão RDNA'],
     ] as const
   )
     .map(
@@ -5205,7 +5441,7 @@ function drawVersions(): void {
   drawVersionsProgress()
 }
 
-/** Sherex AMD 2.0.28: the special thanks, shown each time the launcher opens (a click, Esc or the
+/** Pixeladão 2.0.28: the special thanks, shown each time the launcher opens (a click, Esc or the
  *  button closes it). */
 const THANKS_NAMES = [
   'Sn0w',
@@ -5247,9 +5483,13 @@ function drawThanks(): void {
         </button>
       </header>
       <div class="ver-modal-body">
-        <p class="thanks-lead">O Sherex AMD ${esc(boot?.appVersion ? `v${boot.appVersion}` : '')} só chegou aqui com a ajuda de:</p>
-        <ul class="thanks-names">${THANKS_NAMES.map(name => `<li>${esc(name)}</li>`).join('')}</ul>
-        <p class="thanks-all">E a todos os viewers que acompanharam as lives, testaram e mandaram logs: muito obrigado!</p>
+          <p class="thanks-lead">O Pixeladão ${esc(boot?.appVersion ? `v${boot.appVersion}` : '')} foi construído com projetos de código aberto:</p>
+        <ul class="info-project-list">
+          <li><strong>Pixeladão</strong><span>Base de otimização gráfica e preparação dos arquivos.</span></li>
+          <li><strong>VODKA</strong><span>Motor utilizado para iniciar o jogo.</span></li>
+          <li><strong>LARP</strong><span>Runtime integrado ao fluxo de inicialização.</span></li>
+        </ul>
+        <p class="thanks-all">Consulte os projetos originais e seus arquivos de licença para os créditos completos.</p>
         <div class="clean-actions">
           <button type="button" class="btn primary" data-action="close-thanks">Bora jogar</button>
         </div>
@@ -5257,7 +5497,7 @@ function drawThanks(): void {
     </section>`
 }
 
-/** Sherex AMD: "Limpeza total": every Sherex folder removed in one go, for a clean download. */
+/** Pixeladão: "Limpeza total": every Pixeladão folder removed in one go, for a clean download. */
 function toggleClean(open = !cleanOpen): void {
   cleanOpen = open
   cleanArmed = false
@@ -5328,8 +5568,8 @@ function drawClean(): void {
     body = `
       <p class="clean-lead">${esc(
         t(
-          'For whoever has bugs: removes every Sherex folder at once, so you do not have to delete them one by one. The program and the game files are not touched.',
-          'Para quem está com bugs: apaga todas as pastas do Sherex de uma vez, sem precisar apagar pasta por pasta. O programa e os arquivos do jogo não são mexidos.',
+          'For whoever has bugs: removes every Pixeladão folder at once, so you do not have to delete them one by one. The program and the game files are not touched.',
+          'Para quem está com bugs: apaga todas as pastas do Pixeladão de uma vez, sem precisar apagar pasta por pasta. O programa e os arquivos do jogo não são mexidos.',
         ),
       )}</p>
       <ul class="clean-list">${items.map((i, n) => `<li class="${!cleanKeepSaves && n === items.length - 1 ? 'danger' : ''}">${esc(i)}</li>`).join('')}</ul>
@@ -5367,7 +5607,7 @@ function drawClean(): void {
     </section>`
 }
 
-/** Sherex AMD: the rail's version card (opened by hover, focus or a click on the chip). */
+/** Pixeladão: the rail's version card (opened by hover, focus or a click on the chip). */
 function closeVerPop(): void {
   el('rail-update')?.classList.remove('open')
   el('ver-chip')?.setAttribute('aria-expanded', 'false')
@@ -5386,9 +5626,9 @@ function drawVerChip(): void {
   const version = boot?.appVersion || ''
   const rdna = boot?.appEdition === 'rdna'
   const chipVer = el('ver-chip-ver')
-  if (chipVer) chipVer.textContent = `${rdna ? 'Sherex RDNA' : 'Sherex'} v${version}`
+  if (chipVer) chipVer.textContent = `v${version}`
   const kicker = document.querySelector('.ver-pop-kicker')
-  if (kicker) kicker.textContent = rdna ? 'Sherex RDNA' : 'Sherex AMD'
+  if (kicker) kicker.textContent = 'Pixeladão'
   const popVer = document.querySelector('.ver-pop-ver')
   if (popVer) popVer.textContent = `v${version}`
   const wrap = el('rail-update')
@@ -5416,8 +5656,8 @@ function drawVerChip(): void {
     subText = t('Up to date', 'Atualizado')
     statusText = t('You have the newest version of your channel.', 'Você está na versão mais nova do seu canal.')
   } else {
-    subText = `VODKA ${VODKA_BASE}`
-    statusText = t('Updates are checked on GitHub every 10 minutes.', 'As atualizações são procuradas no GitHub a cada 10 minutos.')
+    subText = t('Installed version', 'Versão instalada')
+    statusText = t('Launcher updates are not checked or installed automatically.', 'O launcher não procura nem instala atualizações automaticamente.')
   }
   if (sub) sub.textContent = subText
   if (status) status.textContent = statusText
@@ -5435,19 +5675,18 @@ async function checkForUpdates(manual: boolean): Promise<void> {
   try {
     const info = await invoke<UpdateInfo>('check_update', { test: testChannel() })
     updateInfo = info
-    if (info.updateAvailable) {
+      if (info.updateAvailable) {
       updateDismissed = false
-      if (!manual) window.setTimeout(maybeAutoUpdate, 0)
     } else if (manual) {
       setNotice(
         info.recommended
           ? t(
-              `Sherex AMD v${info.currentVersion} (base VODKA ${VODKA_BASE}) · the best version for your PC.`,
-              `Sherex AMD v${info.currentVersion} (base VODKA ${VODKA_BASE}) · já é a melhor versão para o seu PC.`,
+          `Pixeladão v${info.currentVersion} · the best version for your PC.`,
+          `Pixeladão v${info.currentVersion} · já é a melhor versão para o seu PC.`,
             )
           : t(
-              `Sherex AMD v${info.currentVersion} (base VODKA ${VODKA_BASE}) · already the newest version.`,
-              `Sherex AMD v${info.currentVersion} (base VODKA ${VODKA_BASE}) · já é a versão mais nova.`,
+          `Pixeladão v${info.currentVersion} · already the newest version.`,
+          `Pixeladão v${info.currentVersion} · já é a versão mais nova.`,
             ),
       )
     }
@@ -5459,10 +5698,10 @@ async function checkForUpdates(manual: boolean): Promise<void> {
   }
 }
 
-/** Sherex AMD 2.0: an update waiting for the player's yes (`update-confirm`). */
+/** Pixeladão 2.0: an update waiting for the player's yes (`update-confirm`). */
 let pendingUpdate: { tag?: string } | null = null
 
-/** Sherex AMD 2.0: `confirmed` false asks first: a new version needs the cache cleaned and the shaders
+/** Pixeladão 2.0: `confirmed` false asks first: a new version needs the cache cleaned and the shaders
  *  prepared again, which the next start does (`mark_clean_after_update`, `checkCacheEpoch`); `clean`
  *  false for a reinstall of this same version (the package's missing files). */
 async function installUpdate(tag?: string, confirmed = false, clean = true): Promise<void> {
@@ -5513,6 +5752,58 @@ async function installUpdate(tag?: string, confirmed = false, clean = true): Pro
  * ============================================================================ */
 
 function wireEvents(): void {
+  let pointerFrame = 0
+  let tiltedElement: HTMLElement | null = null
+  document.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'mouse' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    app.classList.add('pointer-active')
+    const updateSpotlight = () => {
+      document.documentElement.style.setProperty('--mouse-x', `${event.clientX}px`)
+      document.documentElement.style.setProperty('--mouse-y', `${event.clientY}px`)
+      pointerFrame = 0
+    }
+    if (!pointerFrame) pointerFrame = requestAnimationFrame(updateSpotlight)
+
+    const next = event.target instanceof Element
+      ? event.target.closest<HTMLElement>('.preset-btn, .customize-intro, .card')
+      : null
+    if (tiltedElement && tiltedElement !== next) tiltedElement.classList.remove('pointer-tilt')
+    tiltedElement = next
+    if (!next) return
+    const rect = next.getBoundingClientRect()
+    const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width))
+    const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height))
+    next.style.setProperty('--tilt-x', `${(x - 0.5) * 3.5}deg`)
+    next.style.setProperty('--tilt-y', `${(0.5 - y) * 3.5}deg`)
+    next.classList.add('pointer-tilt')
+  })
+  document.addEventListener('pointerout', event => {
+    if (event.relatedTarget == null) app.classList.remove('pointer-active')
+    if (tiltedElement && event.relatedTarget instanceof Node && !tiltedElement.contains(event.relatedTarget)) {
+      tiltedElement.classList.remove('pointer-tilt')
+      tiltedElement = null
+    }
+  })
+  app.addEventListener('pointerdown', event => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const target = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('button:not(:disabled)') : null
+    if (!target) return
+    const rect = target.getBoundingClientRect()
+    const diameter = Math.max(rect.width, rect.height) * 1.8
+    const ripple = document.createElement('span')
+    ripple.className = 'pointer-ripple'
+    ripple.style.width = `${diameter}px`
+    ripple.style.height = `${diameter}px`
+    ripple.style.left = `${event.clientX - rect.left}px`
+    ripple.style.top = `${event.clientY - rect.top}px`
+    target.classList.add('click-ripple-host')
+    target.append(ripple)
+    window.setTimeout(() => {
+      ripple.remove()
+      if (!target.querySelector('.pointer-ripple')) target.classList.remove('click-ripple-host')
+    }, 620)
+  })
+
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return
     if (versionsOpen) void toggleVersions(false)
@@ -5527,7 +5818,7 @@ function wireEvents(): void {
       setPaletteOpen(false)
       return
     }
-    // Sherex AMD: a click outside the version catalog's card or the rail's version card closes it.
+    // Pixeladão: a click outside the version catalog's card or the rail's version card closes it.
     if (target.classList.contains('ver-modal-backdrop')) {
       if (target.closest('#clean-panel')) {
         if (!cleanBusy) toggleClean(false)
@@ -5651,7 +5942,7 @@ function wireEvents(): void {
           saveTitleSetting(key, val)
           refreshSettingsViewPreservingFocus()
         } else {
-          // Sherex AMD: a switch shown as two buttons (Gameplay: controller / mouse and keyboard).
+          // Pixeladão: a switch shown as two buttons (Gameplay: controller / mouse and keyboard).
           const typed = typeof config.launch[key as keyof LaunchOptions] === 'boolean' ? val === 'true' : val
           setLaunchOptionValue(key as keyof LaunchOptions, typed)
         }
@@ -6061,8 +6352,15 @@ async function syncWindowMaxState(): Promise<void> {
 
 function mountShell(): void {
   app.innerHTML = `
-    <div class="app-frame" id="app-frame">
+    <div class="app-frame" id="app-frame" data-active-tab="${tab}">
+      <div class="cursor-glow" aria-hidden="true"></div>
       <div class="titlebar" data-tauri-drag-region>
+        <div class="titlebar-brand" data-tauri-drag-region aria-label="Pixeladão Game Launcher">
+          ${pixelLogoSvg('titlebar-mark')}
+          <span class="titlebar-wordmark" data-tauri-drag-region>PIXELADÃO</span>
+          <span class="titlebar-divider" aria-hidden="true"></span>
+          <span class="titlebar-game-badge" data-tauri-drag-region>GTA VI</span>
+        </div>
         <div class="win-controls" aria-label="Window controls">
           <button type="button" class="win-btn" data-action="win-min" title="Minimize" aria-label="Minimize window">${icons.winMin}</button>
           <button type="button" class="win-btn" id="win-max-btn" data-action="win-max" title="Maximize" aria-label="Maximize window">${icons.winMax}</button>
@@ -6071,16 +6369,12 @@ function mountShell(): void {
       </div>
 
       <div class="shell">
-        <aside class="rail" aria-label="Launcher navigation">
-          <div class="wordmark" data-tauri-drag-region aria-label="Sherex AMD, base VODKA ${VODKA_BASE}">
-            <span class="wordmark-name" data-tauri-drag-region>SHEREX</span>
-            <span class="wordmark-by" data-tauri-drag-region>AMD · base VODKA ${VODKA_BASE}</span>
-          </div>
-          <nav class="rail-nav" role="tablist" aria-orientation="vertical" aria-label="Primary views">
+        <header class="rail" aria-label="Launcher navigation">
+          <nav class="rail-nav" role="tablist" aria-orientation="vertical" aria-label="Navegação principal">
             ${TABS.map(
               item => `
               <button type="button" class="nav-item" id="tab-${item.id}" role="tab"
-                data-tab="${item.id}" aria-controls="pane" aria-selected="${item.id === tab}"${item.id === 'Shaders' && !prep.open ? ' hidden' : ''}>
+                data-tab="${item.id}" aria-label="${esc(item.label)}" title="${esc(item.label)}" aria-controls="pane" aria-selected="${item.id === tab}"${item.id === 'Shaders' && !prep.open ? ' hidden' : ''}>
                 ${item.icon}
                 <span class="nav-label">${item.label}</span>
                 <span class="nav-meta">
@@ -6094,59 +6388,24 @@ function mountShell(): void {
           </nav>
           <div class="rail-footer">
             <div class="rail-links">
-              <button type="button" class="rail-link fluxer" data-action="open-link" data-link="fluxer" title="Join the VODKA server on Fluxer">
-                <span class="rail-link-icon">${icons.chat}</span>
-                <span class="rail-link-text"><strong>Join Fluxer</strong><small>VODKA community</small></span>
-              </button>
             </div>
             <div class="ver-wrap" id="rail-update" data-no-i18n>
               <button type="button" class="ver-chip" id="ver-chip" data-action="toggle-ver-pop" aria-haspopup="dialog" aria-expanded="false">
                 <span class="ver-chip-dot" id="ver-chip-dot"></span>
                 <span class="ver-chip-text">
-                  <strong id="ver-chip-ver">${boot?.appEdition === 'rdna' ? 'Sherex RDNA' : 'Sherex'} v${esc(boot?.appVersion || '')}</strong>
-                  <small id="ver-chip-sub">${esc(t('Up to date', 'Atualizado'))}</small>
+                  <strong id="ver-chip-ver">v${esc(boot?.appVersion || '')}</strong>
+                  <small id="ver-chip-sub">${esc(t('Installed version', 'Versão instalada'))}</small>
                 </span>
                 <svg class="ver-chip-caret" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </button>
               <div class="ver-pop" id="ver-pop" role="dialog" aria-label="${esc(t('Version and updates', 'Versão e atualizações'))}">
                 <div class="ver-pop-head">
-                  <span class="ver-pop-kicker">${esc(boot?.appEdition === 'rdna' ? 'Sherex RDNA' : 'Sherex AMD')}</span>
+                  <span class="ver-pop-kicker">Pixeladão</span>
                   <strong class="ver-pop-ver">v${esc(boot?.appVersion || '')}</strong>
-                  <span class="ver-pop-base">${esc(t('base', 'base'))} VODKA ${VODKA_BASE}</span>
+                  <span class="ver-pop-base">${esc(t('Engine base', 'Base do motor'))} ${ENGINE_BASE}</span>
                 </div>
                 <p class="ver-pop-status" id="ver-pop-status"></p>
-                <button type="button" class="btn sm rail-update-now" id="rail-update-btn" data-action="update-now">${esc(t('Check for updates', 'Procurar atualização'))}</button>
-                <button type="button" class="btn sm ver-pop-catalog" data-action="open-versions">
-                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 3.5h11M2.5 8h11M2.5 12.5h7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-                  <span>${esc(t('Version catalog', 'Catálogo de versões'))}</span>
-                </button>
-                <button type="button" class="btn sm ver-pop-clean" data-action="open-clean">
-                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                  <span>${esc(t('Full clean (for bugs)', 'Limpeza total (para bugs)'))}</span>
-                </button>
-                <span class="rail-best" id="rail-best" hidden></span>
                 <div class="ver-pop-opts">
-                  <label class="rail-auto" title="${esc(
-                    t(
-                      'Downloads and installs new Sherex versions by itself (your settings, saves and cache stay). Off: it only tells you.',
-                      'Baixa e instala sozinho as versões novas do Sherex (suas configurações, saves e cache ficam). Desligado: só avisa.',
-                    ),
-                  )}">
-                    <input type="checkbox" id="rail-auto-update" />
-                    <span>${esc(t('Automatic updates', 'Atualização automática'))}</span>
-                  </label>
-                  <label class="rail-auto rail-channel" title="${esc(
-                    t(
-                      'Test: test versions (the newest changes, still being tried) are offered too. Stable: only the main versions.',
-                      'Teste: as versões de teste (as novidades ainda em prova) também são oferecidas. Estável: só as versões principais.',
-                    ),
-                  )}">
-                    <span>${esc(t('Update channel', 'Canal de atualização'))}</span>
-                    <select id="rail-channel">
-                      <option value="stable">${esc(t('Stable', 'Estável'))}</option>
-                      <option value="test">${esc(t('Test', 'Teste'))}</option>
-                    </select>
-                  </label>
                   <label class="rail-auto" title="${esc(
                     t(
                       'A shortcut to this launcher on the desktop (made the first time it opens). Untick to take it away: it is not made again.',
@@ -6156,28 +6415,11 @@ function mountShell(): void {
                     <input type="checkbox" id="rail-desktop-shortcut" />
                     <span>${esc(t('Desktop shortcut', 'Atalho na área de trabalho'))}</span>
                   </label>
-                  <label class="rail-auto" title="${esc(
-                    t(
-                      "After each session, sends its log and a summary of the PC (card, memory, Windows) to the Sherex developer, to fix crashes and tune each card. Your Windows user and PC names are taken out. After a game, also the game's pipelines it used for the first time (a list of what to compile, nothing about you): merged into the next list, so everyone's shader preparation makes more before the game.",
-                      'Depois de cada sessão, envia o log e um resumo do PC (placa, memória, Windows) ao desenvolvedor do Sherex, para corrigir crashes e ajustar cada placa. O seu nome de usuário e o nome do PC são removidos. Depois de uma partida, vão também os pipelines do jogo que apareceram pela primeira vez (uma lista do que compilar, nada sobre você): eles entram na próxima lista, e a preparação dos shaders de todo mundo passa a deixar mais coisa pronta antes do jogo.',
-                    ),
-                  )}">
-                    <input type="checkbox" id="rail-share-logs" />
-                    <span>${esc(t('Send logs to the developer', 'Enviar logs ao desenvolvedor'))}</span>
-                  </label>
                 </div>
               </div>
             </div>
-            <label class="rail-lang" data-no-i18n>
-              <span>${lang === 'pt' ? 'Idioma' : 'Language'}</span>
-              <select id="rail-lang" aria-label="${lang === 'pt' ? 'Idioma do launcher' : 'Launcher language'}">
-                <option value="auto"${langPref() === 'auto' ? ' selected' : ''}>${lang === 'pt' ? 'Automático (do PC)' : 'Automatic (PC)'}</option>
-                <option value="pt"${langPref() === 'pt' ? ' selected' : ''}>Português</option>
-                <option value="en"${langPref() === 'en' ? ' selected' : ''}>English</option>
-              </select>
-            </label>
           </div>
-        </aside>
+        </header>
 
         <div class="workspace">
           <main class="canvas" id="canvas">
@@ -6186,7 +6428,6 @@ function mountShell(): void {
                 <h1 class="page-title" id="topbar-title">Play</h1>
                 <p class="page-meta" id="topbar-meta"></p>
               </header>
-              <div class="update-banner" id="update-banner" role="region" aria-label="VODKA update" hidden></div>
               <div class="notice" id="notice" role="status" hidden></div>
               <div id="pane" role="tabpanel"></div>
             </div>
@@ -6207,6 +6448,14 @@ function mountShell(): void {
             <span class="live-chip-label" id="topbar-live-label"></span>
           </span>
         </button>
+        <label class="rail-lang" data-no-i18n>
+          <span>${lang === 'pt' ? 'Idioma' : 'Language'}</span>
+          <select id="rail-lang" aria-label="${lang === 'pt' ? 'Idioma do launcher' : 'Launcher language'}">
+            <option value="auto"${langPref() === 'auto' ? ' selected' : ''}>${lang === 'pt' ? 'Automático (do PC)' : 'Automatic (PC)'}</option>
+            <option value="pt"${langPref() === 'pt' ? ' selected' : ''}>Português</option>
+            <option value="en"${langPref() === 'en' ? ' selected' : ''}>English</option>
+          </select>
+        </label>
         <button type="button" class="btn text" data-process="shaders" title="Translate and cache the game's shaders ahead of play">
           ${icons.shaders}<span>Prepare Shaders</span>
         </button>
@@ -6232,12 +6481,14 @@ function mountShell(): void {
 
 async function main(): Promise<void> {
   mountShell()
+  applyWindowOpacity(readWindowOpacity())
   startTranslating()
   el<HTMLSelectElement>('rail-lang')?.addEventListener('change', event => {
     setLangPref((event.target as HTMLSelectElement).value as LangPref)
   })
   boot = await invoke<Bootstrap>('bootstrap')
   config = boot.config
+  if (migrateLegacyTaskbarIconColor()) await saveConfig('cor do ícone')
   definitions = new Map(boot.definitions.map(def => [def.key, def]))
 
   await Promise.all([
@@ -6252,7 +6503,7 @@ async function main(): Promise<void> {
         telemetry.startedAt = null
         if (process.failed && process.message) {
           const refined = refineFailureNotice(process.message)
-          // Sherex AMD: a game or preparation that failed left a crash report (with its log).
+          // Pixeladão: a game or preparation that failed left a crash report (with its log).
           const actions =
             process.kind === 'profile'
               ? refined.actions
@@ -6264,9 +6515,6 @@ async function main(): Promise<void> {
           setNotice(process.message, process.failed)
         }
         if (process.kind === 'play') void refreshSettings()
-        // Sherex AMD: an automatic update found while something ran goes in now (unless Play
-        // follows a preparation: that one starts first, and the update waits for the game).
-        if (autoUpdatePending) window.setTimeout(maybeAutoUpdate, 1500)
       }
       updateChrome()
     }),
@@ -6303,6 +6551,7 @@ async function main(): Promise<void> {
   ])
 
   applyThemeToDocument(config.theme)
+  scheduleTaskbarIconColor(readTaskbarIconColor())
   wireEvents()
   renderPane()
   void showLastCrash()
@@ -6320,7 +6569,7 @@ async function main(): Promise<void> {
   void refreshReady()
   void refreshSettings()
   void refreshBindings()
-  // Sherex AMD 2.0.28: the special thanks, each time the launcher opens.
+  // Pixeladão 2.0.28: the special thanks, each time the launcher opens.
   toggleThanks(true)
   void checkPackageMissing()
     .then(() => checkCacheEpoch())
@@ -6328,8 +6577,8 @@ async function main(): Promise<void> {
   if (config.paths.larpExe) {
     void refreshRuntimes(false)
   }
-  // Sherex AMD: the automatic update switch in the rail, saved with the launcher's settings.
-  // Sherex AMD: the desktop shortcut (`shortcut` in the launcher): read once it may have been made.
+  // Pixeladão: the automatic update switch in the rail, saved with the launcher's settings.
+  // Pixeladão: the desktop shortcut (`shortcut` in the launcher): read once it may have been made.
   const shortcutBox = el<HTMLInputElement>('rail-desktop-shortcut')
   window.setTimeout(() => {
     void invoke<boolean>('desktop_shortcut').then(on => {
@@ -6348,45 +6597,7 @@ async function main(): Promise<void> {
         setNotice(tr(String(error)), true)
       })
   })
-  el<HTMLInputElement>('rail-auto-update')?.addEventListener('change', event => {
-    config.launch.autoUpdate = (event.target as HTMLInputElement).checked
-    void saveConfig(config.launch.autoUpdate ? 'Atualização automática ligada' : 'Atualização automática desligada')
-    drawUpdateUi()
-    if (config.launch.autoUpdate) maybeAutoUpdate()
-  })
-  // Sherex AMD: the update channel (stable / test), saved with the settings; checked again at once.
-  const channel = el<HTMLSelectElement>('rail-channel')
-  if (channel) {
-    channel.value = testChannel() ? 'test' : 'stable'
-    channel.addEventListener('change', () => {
-      config.launch.updateChannel = channel.value === 'test' ? 'test' : 'stable'
-      void saveConfig(
-        testChannel()
-          ? t('Test channel: test versions are offered too', 'Canal de teste: versões de teste também são oferecidas')
-          : t('Stable channel: main versions only', 'Canal estável: só as versões principais'),
-      )
-      void checkForUpdates(true)
-    })
-  }
-  // Sherex AMD: sending the session logs to the developer (logshare.rs), saved with the settings.
-  el<HTMLInputElement>('rail-share-logs')?.addEventListener('change', event => {
-    config.launch.shareLogs = (event.target as HTMLInputElement).checked
-    void saveConfig(
-      config.launch.shareLogs
-        ? t('Logs will be sent to the developer', 'Logs serão enviados ao desenvolvedor')
-        : t('Logs stay on this PC only', 'Logs ficam só neste PC'),
-    )
-  })
   drawUpdateUi()
-  window.setTimeout(() => {
-    void checkForUpdates(false)
-  }, 1200)
-  // Sherex AMD: a launcher left open finds a release posted meanwhile (every 10 minutes: 6 of the
-  // 60 API calls an hour GitHub allows a PC, and the release page answers when those run out).
-  window.setInterval(() => {
-    if (!isBusyProcess()) void checkForUpdates(false)
-  }, 10 * 60 * 1000)
-
   // First start: open PC Setup once so new users see the recommended fixes.
   let setupSeen = true
   try {

@@ -1,4 +1,4 @@
-//! Sherex AMD: AMD Anti-Lag 2, the latency reduction of AMD's driver, as the
+//! Pixeladão: AMD Anti-Lag 2, the latency reduction of AMD's driver, as the
 //! Anti-Lag 2 SDK gives it to a game (`ffx_antilag2_dx12.h`, MIT, AMD
 //! GPUOpen `AntiLag2-SDK`). Where Anti-Lag 1 (the Adrenalin switch alone)
 //! delays the frame inside the driver, Anti-Lag 2 holds the game's own

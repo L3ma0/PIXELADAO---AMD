@@ -144,7 +144,7 @@ pub(crate) enum Bin {
     Or = 11,
     Xor = 12,
 // sherex-key-skip: begin
-    /// Sherex AMD 1.17 (`LARP_FAST_RCP`, [`crate::emit::fast_rcp`]): a float division written with
+    /// Pixeladão 1.17 (`LARP_FAST_RCP`, [`crate::emit::fast_rcp`]): a float division written with
     /// LLVM's `arcp` fast-math flag alone (`FMF_ARCP`), so the host compiles `1.0 / x` to its
     /// reciprocal instruction: the console's `v_rcp_f32` (an RDNA2 Series S; the same as an RDNA2 card's).
     FDivRcp = 0x104,
@@ -579,7 +579,7 @@ impl Module {
         self.push(block, ty, Op::Bin(op, a, b))
     }
 // sherex-key-skip: begin
-    /// Sherex AMD 1.17: the float division `v` made ([`Bin::SDiv`]) written as the host's
+    /// Pixeladão 1.17: the float division `v` made ([`Bin::SDiv`]) written as the host's
     /// reciprocal form ([`Bin::FDivRcp`]); anything else is left as it is.
     pub(crate) fn reciprocal_form(&mut self, v: V) {
         if let V::Inst(i) = v
@@ -1771,7 +1771,7 @@ mod tests {
 mod reciprocal_form_tests {
     use super::*;
 
-    /// Sherex AMD 1.17 (`LARP_FAST_RCP`): `1.0 / x` in the reciprocal form is a float division
+    /// Pixeladão 1.17 (`LARP_FAST_RCP`): `1.0 / x` in the reciprocal form is a float division
     /// with the `arcp` flag alone, and nothing else changes form.
     #[test]
     fn a_float_division_takes_the_reciprocal_form_and_writes() {

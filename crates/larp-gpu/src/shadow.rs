@@ -122,7 +122,7 @@ pub(crate) struct Shadow {
     /// The frame a title buffer's copy was last asked for in (for the
     /// count of small copies asked for per frame, [`SMALL`]).
     seen: AtomicU64,
-    /// Sherex AMD 2.0.32: how many sweeps have found this copy asked for less
+    /// Pixeladão 2.0.32: how many sweeps have found this copy asked for less
     /// than [`crate::smoother::SMOOTH_MS`] ago, out of the [`crate::smoother`]
     /// smooth path. Its share of the memory it holds shrinks as the count
     /// grows (8, 4, 2, 1), and at 1 the copy is let go by the sweep — the
@@ -173,7 +173,7 @@ pub(crate) struct Shadow {
     held: crate::finals::Held,
     /// Its place in a heap shared with other copies (`crate::ownedslab`).
     slab: Option<crate::ownedslab::Placed>,
-    /// Sherex AMD 1.17: its place in a heap of `crate::copyheaps`, counted while it lives.
+    /// Pixeladão 1.17: its place in a heap of `crate::copyheaps`, counted while it lives.
     packed: Option<crate::copyheaps::Placed>,
     pub(crate) place: crate::cardmem::placeline::Mark,
 }
@@ -2064,7 +2064,7 @@ pub(crate) fn let_go_idle() {
             return;
         }
         let idle_ms = crate::host::ram_idle_ms(available);
-        // Sherex AMD 2.0.32: the smooth path. The report: "o maior problema era
+        // Pixeladão 2.0.32: the smooth path. The report: "o maior problema era
         // soltar a memória — por algum motivo ele soltava em momentos
         // específicos". The windows below are such moments: 2 to 10 s of no ask
         // at all, and only the copies that happen to be caught by it are let
@@ -2657,7 +2657,7 @@ impl Shadow {
         let mut packed = None;
         let (buffer, object_direct, slab) = match direct {
             Some((buffer, map)) => (buffer, Some(Box::new(objdirect::Direct::new(map))), None),
-            // Sherex AMD: packed four to a 256 KiB heap on AMD (`crate::copyheaps`, measured on the
+            // Pixeladão: packed four to a 256 KiB heap on AMD (`crate::copyheaps`, measured on the
             // RX 6600), then VODKA 0.6.2's slabs (`crate::ownedslab`), then a buffer of its own.
             None => match crate::copyheaps::buffer(size, |heap, at| host()?.uav_buffer_from(heap, at, size)) {
                 Some((buffer, placed)) => {
@@ -4035,7 +4035,7 @@ static BUFFERS: RwLock<BTreeMap<(u64, usize), Entry>> = RwLock::new(BTreeMap::ne
 
 type Buffers = BTreeMap<(u64, usize), Entry>;
 
-/// Sherex AMD 2.0.29: the copies of title memory that are buffers of their own in the card's memory
+/// Pixeladão 2.0.29: the copies of title memory that are buffers of their own in the card's memory
 /// (committed, not mapped by the CPU), with their bytes, for `crate::recover` to make resident again.
 /// The ones packed into shared heaps (`crate::copyheaps`) are not here: a placed buffer is not paged
 /// on its own.

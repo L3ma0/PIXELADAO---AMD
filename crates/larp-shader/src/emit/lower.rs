@@ -2331,7 +2331,7 @@ pub(super) fn host_is_amd() -> bool {
     HOST_IS_AMD.load(std::sync::atomic::Ordering::Relaxed)
 }
 // sherex-key-skip: begin
-// Sherex AMD (from clancy-larp 1.7.x, GPL-3.0-or-later): the RX 6000 crash in the first
+// Pixeladão (from clancy-larp 1.7.x, GPL-3.0-or-later): the RX 6000 crash in the first
 // cutscene and with damage effects (clancy issue #13). In compute program 3e28ebd6128bd351 the
 // lanes of one wave hold different heap indices without the non-uniform mark, so on RDNA 2 the
 // wave may sample a slot of another kind of view: a page fault. Marked non-uniform there, on an
@@ -2394,7 +2394,7 @@ mod sherex_heap_nonuniform_tests {
 /// read once; the host is asked at each call (it is told when the device
 /// is made).
 // sherex-key-skip: begin
-/// Sherex AMD (VODKA 0.7.0): for `vodka_compat::coherent_views_enabled`.
+/// Pixeladão (VODKA 0.7.0): for `vodka_compat::coherent_views_enabled`.
 pub(crate) fn coherent_views_on() -> bool {
     coherent_views_enabled()
 }
@@ -11035,7 +11035,7 @@ impl<'a> Lower<'a> {
                 let one = self.s.m.f32(1.0f32.to_bits());
                 let r = self.s.m.bin(c, Bin::SDiv, one, a);
 // sherex-key-skip: begin
-                // Sherex AMD 1.17 (`LARP_FAST_RCP`): the hardware reciprocal, as the console ran it.
+                // Pixeladão 1.17 (`LARP_FAST_RCP`): the hardware reciprocal, as the console ran it.
                 if crate::emit::fast_rcp() {
                     self.s.m.reciprocal_form(r);
                 }

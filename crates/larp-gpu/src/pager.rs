@@ -121,7 +121,7 @@ pub struct Title {
     /// `g_mem_stream_category_budgets`: [`CATEGORIES`] budgets of eight
     /// bytes each.
     pub categories: usize,
-    /// Sherex AMD 1.17: `g_sys_pause_q`, the title's pause reasons (a byte; bit 1 while it waits
+    /// Pixeladão 1.17: `g_sys_pause_q`, the title's pause reasons (a byte; bit 1 while it waits
     /// for the streaming around a point), for [`streaming_pause`]; 0: not known.
     pub pause: usize,
 }
@@ -263,16 +263,16 @@ fn lower_categories() {
     );
 }
 
-/// Sherex AMD 1.17: the title's own category budgets, its native pool and the launch's category
+/// Pixeladão 1.17: the title's own category budgets, its native pool and the launch's category
 /// target, as [`lower_categories`] found and set them (0: none lowered), for [`shrink_categories`].
 static NATIVE_CATEGORIES: [AtomicU64; CATEGORIES] = [const { AtomicU64::new(0) }; CATEGORIES];
 static CATEGORY_OWN: AtomicU64 = AtomicU64::new(0);
 static CATEGORY_TARGET: AtomicU64 = AtomicU64::new(0);
-/// Sherex AMD 1.17: the categories' total now (the target, shrunk by `shrink_categories`), the
+/// Pixeladão 1.17: the categories' total now (the target, shrunk by `shrink_categories`), the
 /// pool's ceiling of the limiter's "total" mode; 0: the categories are the title's.
 static CATEGORY_NOW: AtomicU64 = AtomicU64::new(0);
 
-/// Sherex AMD 1.17: the category budgets at `milli` thousandths of the launch's category target
+/// Pixeladão 1.17: the category budgets at `milli` thousandths of the launch's category target
 /// (1000: as [`lower_categories`] set them), written under the title's pager lock. The title reads
 /// them as it fits each category: past one it lowers the level caps of the category's lowest
 /// owners, textures and geometry alike, which the far textures' thinning (`crate::cardmem`) never
@@ -403,7 +403,7 @@ impl Locked<'_> {
         refused_for_budget();
         false
     }
-    /// Sherex AMD 1.17: the pool's limiter never refuses past the title's own budget in its
+    /// Pixeladão 1.17: the pool's limiter never refuses past the title's own budget in its
     /// streaming pause (a starved pool in that pause breaks into the debugger, larp #1523) nor in
     /// a cutscene (the title cuts it short): a hand-out the held budget refuses there has the own
     /// budget back at once, under this lock, as without the limiter.
@@ -566,7 +566,7 @@ struct State {
     kept: u32,
 }
 
-/// Sherex AMD: the returned arena pages kept committed by default for a PC of `ram_gib` GiB,
+/// Pixeladão: the returned arena pages kept committed by default for a PC of `ram_gib` GiB,
 /// so the streaming that comes back is handed pages already there (no `VirtualAlloc` on the
 /// title's thread): 512 MB on 16 GB, 1 GB on 24 GB, 2 GB on 32 GB, 4 GB above. With the
 /// store kept in memory (`dstorage::store`) this aims at about 9 GB of a 16 GB PC and 18 GB
@@ -1622,7 +1622,7 @@ fn elastic_next(
 /// One frame's step of the elastic budget (comment above), with the card's
 /// use, the free space in the texture heaps and the target: the new budget
 /// if it moved.
-// Sherex AMD 1.17: the streaming pool's limiter (`LARP_POOL_LIMIT=1`, the launcher's "Segurar a
+// Pixeladão 1.17: the streaming pool's limiter (`LARP_POOL_LIMIT=1`, the launcher's "Segurar a
 // VRAM nas cenas", on by default on cards of 8 GB and less).
 //
 // The category budgets (`--stream-budget`, `shrink_categories`) only make the title lower the
@@ -1660,7 +1660,7 @@ static LIMIT_LOANS: AtomicU64 = AtomicU64::new(0);
 /// Hand-outs that had the own budget back in the pause ([`Locked::limit_gives_back`]).
 static LIMIT_GAVE_BACK: AtomicU64 = AtomicU64::new(0);
 
-/// Sherex AMD 1.17: the limiter's modes (`LARP_POOL_LIMIT`, the launcher's "Segurar a VRAM").
+/// Pixeladão 1.17: the limiter's modes (`LARP_POOL_LIMIT`, the launcher's "Segurar a VRAM").
 ///
 /// In a cutscene nothing is ever held: test 41 (13/12) held the pool there and the title cut its
 /// cutscenes short, back to the game, as their next shots could not come in. There room is made
@@ -1696,7 +1696,7 @@ fn pool_limit_mb() -> u64 {
     *MB.get_or_init(|| std::env::var("LARP_POOL_LIMIT_MB").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0))
 }
 
-/// Sherex AMD 1.17: `LARP_POOL_LIMIT_MARGIN_MB`: out of the cutscenes, in the "game" and "total"
+/// Pixeladão 1.17: `LARP_POOL_LIMIT_MARGIN_MB`: out of the cutscenes, in the "game" and "total"
 /// modes, the pool is held this far under the system's budget already (default 384 MB; 0: at it).
 /// The 13/12 test 48 held at the budget (8,074 frames) and the card sat at it, 7.0-7.1 GB, where
 /// Windows moves the card's memory to the PC's (the moved part grew 584 → 888 MB) and the frame
@@ -1706,7 +1706,7 @@ fn pool_limit_margin() -> u64 {
     *MB.get_or_init(|| std::env::var("LARP_POOL_LIMIT_MARGIN_MB").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(384)) << 20
 }
 
-/// Sherex AMD 1.17: whether the card is past the limit the pool is held at in the game: the
+/// Pixeladão 1.17: whether the card is past the limit the pool is held at in the game: the
 /// system's budget `past` it, the player's own `limit` (0: none), or `margin` under the system's
 /// budget `system` (0: not known).
 fn past_in_game(card: u64, system: u64, past: bool, limit: u64, margin: u64) -> bool {
@@ -1733,26 +1733,26 @@ fn pool_limit_on() -> bool {
     pool_limit() != PoolLimit::Off
 }
 
-/// Sherex AMD 1.17: whether "Segurar a VRAM" is on (`crate::cardmem`: the stream budget goes
+/// Pixeladão 1.17: whether "Segurar a VRAM" is on (`crate::cardmem`: the stream budget goes
 /// down to half in the game too).
 pub(crate) fn limit_on() -> bool {
     pool_limit_on()
 }
 
-/// Sherex AMD 1.17: a cutscene known (the title's lock of the camera's look) with the limiter
+/// Pixeladão 1.17: a cutscene known (the title's lock of the camera's look) with the limiter
 /// on, for `crate::cardmem`'s room making.
 pub(crate) fn limit_scene() -> bool {
     let (scene, known) = crate::framewarp::look_lock_by_title();
     pool_limit_on() && known && scene
 }
 
-/// Sherex AMD 1.17: the card's use `card` past the player's own limit (`LARP_POOL_LIMIT_MB`).
+/// Pixeladão 1.17: the card's use `card` past the player's own limit (`LARP_POOL_LIMIT_MB`).
 pub(crate) fn limit_card_over(card: u64) -> bool {
     let limit = pool_limit_mb() << 20;
     pool_limit_on() && limit > 0 && card > limit
 }
 
-/// Sherex AMD 1.17: whether the limiter in `mode` holds the pool now: the card `past` its limit,
+/// Pixeladão 1.17: whether the limiter in `mode` holds the pool now: the card `past` its limit,
 /// the camera's look locked by the title (`scene`, where `scene_known`), the pool's use `used`
 /// against the categories' total `cap` (0: none).
 fn limit_holds(mode: PoolLimit, past: bool, scene: bool, scene_known: bool, used: u64, cap: u64) -> bool {
@@ -1772,14 +1772,14 @@ fn limit_clock_ms() -> u64 {
     START.get_or_init(std::time::Instant::now).elapsed().as_millis() as u64 + LIMIT_LOG_MS
 }
 
-/// Sherex AMD 1.17: whether the title's pause byte at `at` holds the wait for the streaming
+/// Pixeladão 1.17: whether the title's pause byte at `at` holds the wait for the streaming
 /// around a point (its bit 1, larp 1543b9a6 `STREAMING_PAUSE`); `false` where it is not known.
 fn pause_held(at: usize) -> bool {
     // SAFETY: the title's pause byte in its image, read without its lock (a byte).
     at != 0 && unsafe { (at as *const u8).read_volatile() } & 2 != 0
 }
 
-/// Sherex AMD 2.0.37: whether the title is paused *or* has just been, for the limiter's budget.
+/// Pixeladão 2.0.37: whether the title is paused *or* has just been, for the limiter's budget.
 ///
 /// The report (the video): "quando pausa demora um pouquinho e volta". Coming back is the slow
 /// part, not the pause. While the pause byte is set the pool gets its own budget back at once
@@ -1802,7 +1802,7 @@ fn pause_easing(at: usize) -> bool {
     until != 0 && crate::host::now_ms() < until
 }
 
-/// Sherex AMD 2.0.37: how long after a pause the pool keeps its own budget (`LARP_PAUSE_EASE_MS`,
+/// Pixeladão 2.0.37: how long after a pause the pool keeps its own budget (`LARP_PAUSE_EASE_MS`,
 /// default 1500; 0 puts it back to the pause byte alone).
 fn pause_ease_ms() -> u64 {
     static MS: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
@@ -1812,7 +1812,7 @@ fn pause_ease_ms() -> u64 {
 }
 const PAUSE_EASE_MS: u64 = 1_500;
 
-/// Sherex AMD 1.17: the limiter's budget from the elastic budget's `next`, the pool's own
+/// Pixeladão 1.17: the limiter's budget from the elastic budget's `next`, the pool's own
 /// budget `base`, its use `used` and the budget `lent` now: the own budget at least while
 /// `paused`; while it `holds` ([`limit_holds`]), at most the use (rounded up to a step, so never
 /// under it) or what is lent.
@@ -1823,7 +1823,7 @@ fn limit_next(next: u64, base: u64, used: u64, lent: u64, paused: bool, holds: b
         return next.max(base);
     }
     let at_use = used.div_ceil(ELASTIC_STEP) * ELASTIC_STEP;
-    // Sherex AMD 1.17: a scene with the card past its limit in the "game" and "total" modes grows
+    // Pixeladão 1.17: a scene with the card past its limit in the "game" and "total" modes grows
     // up to its allowance ([`scene_allowance`]), never under the use, and what is lent.
     if let Some(cap) = scene_cap {
         return next.max(base).min(cap.max(at_use)).max(lent);
@@ -1834,7 +1834,7 @@ fn limit_next(next: u64, base: u64, used: u64, lent: u64, paused: bool, holds: b
     next.min(at_use).max(lent)
 }
 
-/// Sherex AMD 1.17: in the "game" and "total" modes a scene (the title's lock of the camera's
+/// Pixeladão 1.17: in the "game" and "total" modes a scene (the title's lock of the camera's
 /// look) with the card past its limit may grow the pool this far past its use as the scene began
 /// (`LARP_POOL_LIMIT_SCENE_MB`, default 256), not to the pool's own budget. Test 49 (13/12, the
 /// hospital): after a death the look was locked and freed some ten times in two minutes (the death,
@@ -1852,7 +1852,7 @@ static SCENE_BASE: AtomicU64 = AtomicU64::new(0);
 static SCENE_LAST_BASE: AtomicU64 = AtomicU64::new(0);
 static SCENE_ENDED_MS: AtomicU64 = AtomicU64::new(0);
 
-/// Sherex AMD 1.17: the scene's base now: kept while it lasts; at its start the last scene's where
+/// Pixeladão 1.17: the scene's base now: kept while it lasts; at its start the last scene's where
 /// that one ended less than [`SCENE_JOIN_MS`] before (`now` ms), else the use `at_use`. `None` out of a
 /// scene (the one that was there ends at `now`).
 fn scene_base(scene: bool, at_use: u64, now: u64) -> Option<u64> {
@@ -2105,7 +2105,7 @@ mod tests {
 
     #[test]
     fn the_limiter_holds_the_pool_at_its_use_past_the_budget_and_gives_the_own_back_in_the_pause() {
-        // (Sherex AMD 1.17: the cutscenes of the 13/12 benchmark.)
+        // (Pixeladão 1.17: the cutscenes of the 13/12 benchmark.)
         const MB: u64 = 1 << 20;
         let base = 3977 * MB;
         // Free of the card's limit: the elastic budget as it was, and never under the own budget.

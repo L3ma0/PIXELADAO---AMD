@@ -78,18 +78,18 @@ pub fn detect() -> Hardware {
 }
 
 impl Hardware {
-    /// Sherex AMD: the card's own memory in bytes (0 when DXGI gives none).
+    /// Pixeladão: the card's own memory in bytes (0 when DXGI gives none).
     pub fn vram(&self) -> usize {
         self.vram_bytes.unwrap_or(0)
     }
 
-    /// Sherex AMD 1.16.28: the PC's logical processors.
+    /// Pixeladão 1.16.28: the PC's logical processors.
     pub fn logical_cores(&self) -> usize {
         self.logical_cores
     }
 }
 
-/// Sherex AMD 1.16.28: the PC's memory in bytes (0 when Windows gives none).
+/// Pixeladão 1.16.28: the PC's memory in bytes (0 when Windows gives none).
 #[cfg(windows)]
 pub fn total_ram() -> u64 {
     use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
@@ -106,7 +106,7 @@ pub fn total_ram() -> u64 {
     0
 }
 
-/// Sherex AMD: the first hardware adapter's vendor, device and user-mode driver version
+/// Pixeladão: the first hardware adapter's vendor, device and user-mode driver version
 /// (`vendor:device:driver`), for knowing when prepared pipelines go stale (a driver update).
 /// Empty when DXGI gives none.
 #[cfg(windows)]

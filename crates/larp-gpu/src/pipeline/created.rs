@@ -537,7 +537,7 @@ impl StoredShader {
     }
 }
 
-// ---- Sherex AMD 1.17: a seed list, from the package ----
+// ---- Pixeladão 1.17: a seed list, from the package ----
 //
 // A first start has no list: the launcher's preparation then makes the shaders alone, and the game
 // compiles its ~112,000 pipelines at its menu. The package carries the list of runs of ours (the
@@ -1028,7 +1028,7 @@ mod stream_tests {
         out
     }
 
-    /// Sherex AMD 1.17: a seed list adds only the records the cache's list lacks, by key, and a
+    /// Pixeladão 1.17: a seed list adds only the records the cache's list lacks, by key, and a
     /// file that is no list adds nothing.
     #[test]
     fn a_seed_list_adds_only_what_the_cache_lacks() {

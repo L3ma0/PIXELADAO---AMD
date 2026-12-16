@@ -106,7 +106,7 @@ pub mod query;
 pub mod queue;
 mod queues;
 pub mod reflex;
-/// Sherex AMD: AMD Anti-Lag 2.
+/// Pixeladão: AMD Anti-Lag 2.
 pub mod antilag;
 pub mod streamline;
 pub mod regions;

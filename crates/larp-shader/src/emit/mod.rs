@@ -134,7 +134,7 @@ pub use vodka_compat::{
     with_postfx_strips,
 };
 // sherex-key-skip: begin
-// Sherex AMD: VODKA 0.7.0's names for this translator.
+// Pixeladão: VODKA 0.7.0's names for this translator.
 pub use vodka_compat::{coherent_views_enabled, host_is_amd, kills_go_on_key, rdna2_device};
 // sherex-key-skip: end
 pub use rect::rect_list_gs;
@@ -648,7 +648,7 @@ pub fn no_live_quads_unread() -> &'static [String] {
 }
 
 // sherex-key-skip: begin
-/// Sherex AMD 1.17: `LARP_FAST_RCP` (`1`/`on`): `v_rcp_f32` and `v_rcp_iflag_f32` translated to a
+/// Pixeladão 1.17: `LARP_FAST_RCP` (`1`/`on`): `v_rcp_f32` and `v_rcp_iflag_f32` translated to a
 /// division with only LLVM's `arcp` flag, which the host compiles to its reciprocal instruction:
 /// on an RDNA2 card the very `v_rcp_f32` the console (an RDNA2 Series S) ran, where the plain
 /// division is the IEEE one, several instructions and more exact than the console was. Off by

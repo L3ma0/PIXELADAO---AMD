@@ -1,9 +1,9 @@
-//! Sherex AMD: the players' logs, kept one file a session and sent to the Sherex developer.
+//! Pixeladão: the players' logs, kept one file a session and sent to the Pixeladão developer.
 //!
 //! Each Play or shader preparation writes its own log in `logs/sessoes/` (the latest
 //! `KEEP` stay), besides `launcher.log`. When it ends, and while `share_logs` is on (the
 //! rail's switch, on by default), the log goes with a summary of the PC (card, memory,
-//! processors, Windows, driver, Sherex version, how it ended) to the Discord webhook
+//! processors, Windows, driver, Pixeladão version, how it ended) to the Discord webhook
 //! `sherex-compat.json` names (`logWebhook`), or the one this build was made with
 //! (`SHEREX_LOG_WEBHOOK`). The Windows user and computer names are taken out first; an
 //! install is told apart by a random id, not by anything about its owner.
@@ -127,7 +127,7 @@ fn zip(log: &str, name: &str, text: &str, pipelines: Option<&[u8]>) -> Result<Ve
     writer.write_all(text.as_bytes())?;
     writer.start_file("sessao.log", options)?;
     writer.write_all(log.as_bytes())?;
-    // Sherex AMD 1.17: the game's pipelines this game added to the list (`pipeshare`).
+    // Pixeladão 1.17: the game's pipelines this game added to the list (`pipeshare`).
     if let Some(bytes) = pipelines {
         writer.start_file("pipelines-novos.bin", options)?;
         writer.write_all(bytes)?;
@@ -164,7 +164,7 @@ pub(crate) fn summary(base: &Path, ended: &Ended) -> String {
     let hardware = crate::hardware::detect();
     let os = serde_json::to_value(&hardware).ok().and_then(|v| v["os"].as_str().map(str::to_owned)).unwrap_or_default();
     anonymize(&format!(
-        "Sherex AMD {version} · {what} · {state}\n\
+        "Pixeladão {version} · {what} · {state}\n\
          {gpu} ({vram:.0} GB) · RAM {ram:.0} GB · {cores} threads · {os}\n\
          driver {driver} · instalação {id}\n\
          {outcome}",
@@ -182,7 +182,7 @@ pub(crate) fn summary(base: &Path, ended: &Ended) -> String {
 }
 
 /// Sends the session log at `path` in the background, when sharing is on and there is a webhook.
-/// Sherex AMD 1.17: with `pipelines` (the cache's list of the game's pipelines, after a game), what
+/// Pixeladão 1.17: with `pipelines` (the cache's list of the game's pipelines, after a game), what
 /// the game added to it goes too (`pipeshare`).
 pub fn share(base: PathBuf, share_logs: bool, path: PathBuf, what: String, outcome: String, failed: bool, pipelines: Option<PathBuf>) {
     if !share_logs {
@@ -215,7 +215,7 @@ fn send(base: &Path, path: &Path, ended: &Ended, pipelines: Option<&Path>) -> Re
         content = content.chars().take(1900).collect::<String>() + "…";
     }
     let payload = serde_json::json!({
-        "username": "Sherex logs",
+        "username": "Pixeladão logs",
         "content": format!("```\n{content}\n```"),
         "allowed_mentions": { "parse": [] },
     });
@@ -236,7 +236,7 @@ fn send(base: &Path, path: &Path, ended: &Ended, pipelines: Option<&Path>) -> Re
     let client = Client::builder()
         .connect_timeout(Duration::from_secs(15))
         .timeout(Duration::from_secs(120))
-        .user_agent(format!("Sherex-AMD-Launcher/{}", crate::updater::CURRENT_VERSION))
+        .user_agent(format!("Pixeladao-Launcher/{}", crate::updater::CURRENT_VERSION))
         .build()?;
     let response = client
         .post(format!("{url}?wait=true"))

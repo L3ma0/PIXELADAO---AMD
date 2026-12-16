@@ -1,4 +1,4 @@
-# Sherex AMD — guia para quem for atualizar esta versão
+# Pixeladão — guia para quem for atualizar esta versão
 
 **Foco do projeto, nesta ordem: desempenho (fps e frame time estável) → qualidade da imagem → estabilidade mantida.**
 Toda mudança tem que ganhar fps ou tirar travadinha sem estragar a imagem nem derrubar a estabilidade que já existe.
@@ -8,7 +8,7 @@ PC de referência: RX 6600 8 GB, Ryzen 5 5600G, 32 GB de RAM, Windows 11, sem SA
 
 ## Regras que não mudam
 
-1. **O "28" do fim da versão nunca muda** (1.11.28, 1.12.28...). Use `.sherex\version.ps1 -Next -VodkaBase <base>`.
+1. **O "28" do fim da versão nunca muda** (1.11.28, 1.12.28...). Use `tools/pixeladao-maintenance\version.ps1 -Next -VodkaBase <base>`.
 2. **Nunca estourar a VRAM.** Uma placa acima do orçamento derruba o fps para 10–13 (o Windows tira memória da placa).
    Confira com `LARP_MEM_LOG=1` (linha "the card's budget") ou com o overlay do F9: `VRAM usado / alvo / orçamento`.
 3. **Nada de bug de textura em troca de fps.** Exemplo real: `LARP_ALIAS_OVERLAP_LIMIT=0` economiza ~800 MB numa placa
@@ -23,9 +23,9 @@ PC de referência: RX 6600 8 GB, Ryzen 5 5600G, 32 GB de RAM, Windows 11, sem SA
 5. **Variável nova que não muda pipeline** (memória, ritmo, filas) vai para `RUNTIME_ONLY` em
    `crates/larp-gpu/src/pipeline/manifest.rs`, senão o manifesto de pipelines é jogado fora quando ela muda.
 6. **Nada de executável pronto de terceiros** (nem "MFG Unlocker"). Código baixado de outro projeto é lido antes de compilar.
-7. **Antes de publicar: zip de teste** (`.sherex\package.ps1 ... -Out <pasta-de-teste>`). Commit, push e release só com o
-   OK do dono do repositório. Toda versão sai também como Sherex RDNA de teste (`-Edition rdna`, tag `rdna-X.Y.28`).
-   Sem release no GitHub o launcher não acha a versão.
+7. **Antes de publicar: zip de teste** (`tools/pixeladao-maintenance\package.ps1 ... -Out <pasta-de-teste>`). Commit, push e release só com o
+   OK do dono do repositório. Toda versão sai também no pacote Pixeladão RDNA de teste (`-Edition rdna`, tag `rdna-X.Y.28`),
+   mantendo os nomes de arquivo do feed compatível. Sem release no GitHub o launcher não acha a versão.
 
 ## Presets gráficos (launcher, `launcher/src-tauri/src/presets.rs`)
 

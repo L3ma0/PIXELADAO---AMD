@@ -1,5 +1,5 @@
 export type Values = Record<string, string>
-export type Tab = 'Play' | 'Setup' | 'Saves' | 'Settings' | 'Runtimes' | 'Console' | 'Shaders'
+export type Tab = 'Play' | 'Setup' | 'Saves' | 'Customize' | 'Settings' | 'Runtimes' | 'Console' | 'Info' | 'Shaders'
 export type ProcessKind = 'play' | 'shaders' | 'profile'
 export type SettingsTab = 'graphics' | 'upscaling' | 'keybinds' | 'game' | 'music' | 'advanced'
 export type SprintMode = 'click' | 'hold' | 'tap' | 'holda'
@@ -54,40 +54,39 @@ export interface LaunchOptions {
   asyncCompute: boolean
   deferLists: boolean
   rtHoldFrames: number | null
-  autoUpdate: boolean
   shareLogs: boolean
   antiLag: boolean
   sherexDefaults: number
-  /** Sherex AMD: 'stable' or 'test' (test releases offered too). */
+  /** Pixeladão: 'stable' or 'test' (test releases offered too). */
   updateChannel: string
-  /** Sherex AMD: the exclusive fullscreen the driver's Radeon Super Resolution needs. */
+  /** Pixeladão: the exclusive fullscreen the driver's Radeon Super Resolution needs. */
   exclusiveFullscreen: boolean
   rtOff: boolean
-  /** Sherex AMD: LARP_ALIAS_OVERLAP_LIMIT=0 (less VRAM, may bring sparkles back). */
+  /** Pixeladão: LARP_ALIAS_OVERLAP_LIMIT=0 (less VRAM, may bring sparkles back). */
   vramSaver: boolean
-  /** Sherex AMD: keeps LARP_ALIAS_OVERLAP_LIMIT on a card under 10 GB (no sparkles on water, more VRAM). */
+  /** Pixeladão: keeps LARP_ALIAS_OVERLAP_LIMIT on a card under 10 GB (no sparkles on water, more VRAM). */
   waterFix: boolean
-  /** Sherex AMD: a picture of another aspect than the monitor's: 'stretch', 'crop' or 'bars'. */
+  /** Pixeladão: a picture of another aspect than the monitor's: 'stretch', 'crop' or 'bars'. */
   fillScreen: string
-  /** Sherex AMD 1.16.28: the button prompts, LARP_PROMPTS: 'auto', 'playstation', 'xbox' or 'keys'. */
+  /** Pixeladão 1.16.28: the button prompts, LARP_PROMPTS: 'auto', 'playstation', 'xbox' or 'keys'. */
   prompts: string
-  /** Sherex AMD 1.17: how a PlayStation pad comes in, LARP_DUALSENSE: 'auto', 'direct' or 'remapper'. */
+  /** Pixeladão 1.17: how a PlayStation pad comes in, LARP_DUALSENSE: 'auto', 'direct' or 'remapper'. */
   psPad: string
-  /** Sherex AMD 1.17: "Segurar a VRAM", LARP_POOL_LIMIT: 'auto', 'off', 'scenes', 'game' or 'total'. */
+  /** Pixeladão 1.17: "Segurar a VRAM", LARP_POOL_LIMIT: 'auto', 'off', 'scenes', 'game' or 'total'. */
   vramHold: string
-  /** Sherex AMD 1.17: the card's use it holds at, LARP_POOL_LIMIT_MB (null: the system's limit). */
+  /** Pixeladão 1.17: the card's use it holds at, LARP_POOL_LIMIT_MB (null: the system's limit). */
   vramHoldMb: number | null
-  /** Sherex AMD 2.0: the detail governor, LARP_DETAIL_GOVERNOR: 'auto', 'on' or 'off'. */
+  /** Pixeladão 2.0: the detail governor, LARP_DETAIL_GOVERNOR: 'auto', 'on' or 'off'. */
   detailGovernor: string
-  /** Sherex AMD 2.0: the cache generation this config cleaned for (cleanup::CACHE_EPOCH). */
+  /** Pixeladão 2.0: the cache generation this config cleaned for (cleanup::CACHE_EPOCH). */
   cacheEpoch: number
-  /** Sherex AMD 1.16.28: the bundled Kerosene mod menu beside vodka.exe. */
+  /** Pixeladão 1.16.28: the bundled Kerosene mod menu beside vodka.exe. */
   kerosene: boolean
-  /** Sherex AMD 1.17: the bundled Lafy Music radio (on VISE) beside vodka.exe. */
+  /** Pixeladão 1.17: the bundled Lafy Music radio (on VISE) beside vodka.exe. */
   lafyMusic: boolean
 }
 
-/** Sherex AMD 1.17: the Lafy Music radio's own settings (launcher `lafy.rs`). */
+/** Pixeladão 1.17: the Lafy Music radio's own settings (launcher `lafy.rs`). */
 export interface LafySettings {
   available: boolean
   installed: boolean
@@ -124,7 +123,7 @@ export interface Definition {
 
 export interface Bootstrap {
   appVersion: string
-  /** Sherex AMD: 'amd' (Sherex AMD) or 'rdna' (Sherex RDNA). */
+  /** Pixeladão: 'amd' (Pixeladão) or 'rdna' (Pixeladão RDNA). */
   appEdition: string
   config: Config
   configPath: string
@@ -144,22 +143,22 @@ export interface UpdateInfo {
   assetSize: number | null
   checksumsUrl: string | null
   source?: string
-  /** Sherex AMD: the release sherex-compat.json names for this PC, and why. */
+  /** Pixeladão: the release sherex-compat.json names for this PC, and why. */
   recommended: boolean
   /** That release is older than the installed one (installed only when asked). */
   downgrade: boolean
   whyPt: string
   whyEn: string
-  /** Sherex AMD: the edition of the release offered and of this launcher ('amd' / 'rdna'). */
+  /** Pixeladão: the edition of the release offered and of this launcher ('amd' / 'rdna'). */
   edition: string
   currentEdition: string
   /** The release offered is a test one (GitHub pre-release). */
   prerelease: boolean
-  /** This PC's card is an older AMD one: Sherex RDNA is the version for it (picked by hand). */
+  /** This PC's card is an older AMD one: Pixeladão RDNA is the version for it (picked by hand). */
   suggestRdna: boolean
 }
 
-/** Sherex AMD: a release in the version list (older, test and both editions). */
+/** Pixeladão: a release in the version list (older, test and both editions). */
 export interface ReleaseEntry {
   tag: string
   version: string
@@ -196,10 +195,10 @@ export interface ProcessStatus {
   message: string
   done: number | null
   total: number | null
-  /** Sherex AMD: bytes of game files read while the shaders are looked for. */
+  /** Pixeladão: bytes of game files read while the shaders are looked for. */
   scanned: number | null
   scanTotal: number | null
-  /** Sherex AMD: the game's pipelines made after the shaders. */
+  /** Pixeladão: the game's pipelines made after the shaders. */
   pipelines: number | null
   pipelinesTotal: number | null
   failed: boolean
@@ -215,7 +214,7 @@ export interface StoredLogLine extends LogLine {
   timestamp: string
 }
 
-/** Sherex AMD: the latest crash report (`crashreport::Last`). */
+/** Pixeladão: the latest crash report (`crashreport::Last`). */
 export interface LastCrash {
   /** When its session started (`11/12/2026 12:43:54`). */
   when: string
@@ -310,7 +309,7 @@ export interface SaveOverview {
   sources: SaveSource[]
 }
 
-/** Sherex AMD 2.1.28: one key line of TrueKeys' truekeys.ini (`truekeys_keys`). */
+/** Pixeladão 2.1.28: one key line of TrueKeys' truekeys.ini (`truekeys_keys`). */
 export interface TrueKeyLine {
   section: string
   line: number

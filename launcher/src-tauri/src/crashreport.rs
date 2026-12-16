@@ -1,11 +1,11 @@
-//! Sherex AMD: a crash report for each session that ends on an error, in the console and on disk.
+//! Pixeladão: a crash report for each session that ends on an error, in the console and on disk.
 //!
 //! When Play or a shader preparation stops on an error, the launcher writes
 //! `logs/crashes/<session>-crash.txt`, named after the session's own log (`logshare`): what
 //! happened and what it most likely means, what to try, the PC, how the game ran (card, settings,
 //! ray tracing, memory, the last frame rate), each error the session printed once with how many
 //! times it came, the end of the game's own `crashes.log`, and the session's last lines. Beside
-//! it, `<session>-crash.zip` holds the report and the whole session log, to send to the Sherex
+//! it, `<session>-crash.zip` holds the report and the whole session log, to send to the Pixeladão
 //! developer. The console shows the report's top and where both files are, and a launcher opened
 //! after a session that crashed shows it again (`last`). The Windows user and computer names are
 //! taken out of both files; the latest `KEEP` reports stay.
@@ -399,7 +399,7 @@ fn meaning(code: u32) -> Option<(&'static str, &'static str)> {
         0x8000_0003 => ("STATUS_BREAKPOINT", "o jogo parou numa verificação interna"),
         0xE06D_7363 => ("exceção C++", "um erro do jogo ou de um componente gráfico que ninguém tratou"),
         0xC000_013A => ("STATUS_CONTROL_C_EXIT", "fechado pelo Windows"),
-        101 => ("panic", "erro interno do Sherex"),
+        101 => ("panic", "erro interno do Pixeladão"),
         _ => return None,
     })
 }
@@ -444,10 +444,10 @@ fn vram(line: &str) -> Option<String> {
     let budget = number_after(line, " of a budget of ");
     match (used, budget, layer) {
         (Some(used), Some(budget), Some(layer)) => {
-            Some(format!("{used} MB em uso, de {budget} MB que o Windows dá ao jogo (o Sherex: {layer} MB)"))
+            Some(format!("{used} MB em uso, de {budget} MB que o Windows dá ao jogo (o Pixeladão: {layer} MB)"))
         }
         (Some(used), Some(budget), None) => Some(format!("{used} MB em uso, de {budget} MB que o Windows dá ao jogo")),
-        (_, _, Some(layer)) => Some(format!("o Sherex: {layer} MB")),
+        (_, _, Some(layer)) => Some(format!("o Pixeladão: {layer} MB")),
         _ => None,
     }
 }
@@ -459,7 +459,7 @@ fn crash_entry(tail: &str) -> Option<&str> {
     lines[at + 1..].iter().copied().find(|line| !line.trim().is_empty())
 }
 
-/// What to try, for what ended the session (Sherex AMD: AMD cards first).
+/// What to try, for what ended the session (Pixeladão: AMD cards first).
 fn advice(crash: &Crash, found: &Findings) -> Vec<&'static str> {
     let mut tips = Vec::new();
     if found.card.as_deref().and_then(vram_mb).is_some_and(|mb| mb < 2048) {
@@ -486,7 +486,7 @@ fn advice(crash: &Crash, found: &Findings) -> Vec<&'static str> {
             "Se acontecer sempre no mesmo ponto, envie o .zip deste relatório ao desenvolvedor.",
         ]);
     } else if code == Some(101) || found.fatal.as_deref().is_some_and(|fatal| fatal.contains("panic")) {
-        tips.push("Foi um erro interno do Sherex: envie o .zip deste relatório ao desenvolvedor.");
+        tips.push("Foi um erro interno do Pixeladão: envie o .zip deste relatório ao desenvolvedor.");
     } else {
         match code {
             Some(0xC000_0409) => tips.extend([
@@ -578,7 +578,7 @@ where
 /// The whole report (before the Windows user's names are taken out).
 fn report(crash: &Crash, found: &Findings, summary: &[String], pc: &str, stem: &str, log: &str) -> String {
     let mut out = format!(
-        "Sherex AMD — relatório de crash\nSessão: {stem}.log, começou em {}\nDiagnóstico do launcher: {}\n\n{BEGIN}\n",
+        "Pixeladão — relatório de crash\nSessão: {stem}.log, começou em {}\nDiagnóstico do launcher: {}\n\n{BEGIN}\n",
         when(stem).unwrap_or_else(|| "?".to_owned()),
         crash.message
     );

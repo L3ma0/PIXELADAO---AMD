@@ -1,4 +1,4 @@
-//! Sherex AMD 1.17: the game's pipelines a player's runs listed, sent with the session's log.
+//! Pixeladão 1.17: the game's pipelines a player's runs listed, sent with the session's log.
 //!
 //! The engine lists every pipeline the game creates (`created-pipelines.bin` in the cache's
 //! `pipelines` folder: the game's descriptions and its shaders' hashes, no shader, nothing about

@@ -54,7 +54,7 @@ struct Package {
 const PACKAGES: &[Package] = &[
     Package {
         id: "agility",
-        // Sherex AMD: the engine asks for 1.621 (`apps/larp/src/agility.rs`), as every larp AMD build.
+        // Pixeladão: the engine asks for 1.621 (`apps/larp/src/agility.rs`), as every larp AMD build.
         title: "Direct3D 12 Agility SDK 1.621.0",
         detail: "Microsoft’s Direct3D 12 runtime.",
         folder: "D3D12",

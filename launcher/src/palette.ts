@@ -38,21 +38,21 @@ export const PALETTE_PRESETS: PalettePreset[] = [
   {
     id: 'ember',
     backendPreset: 'ember',
-    name: 'Ember',
-    tagline: 'Dark volcanic charcoal & orange',
+    name: 'Pixeladão',
+    tagline: 'Deep navy with electric blue',
     scheme: 'dark',
     tokens: {
-      bg: '#0c0b0a',
-      'bg-elevated': '#141210',
-      surface: '#1c1917',
-      'surface-hover': '#26221f',
-      border: '#2a2522',
-      'border-strong': '#433b35',
-      fg: '#f5f2ee',
-      'fg-muted': '#a89f96',
-      'fg-subtle': '#736a62',
-      accent: '#f97316',
-      'accent-fg': '#140900',
+      bg: '#10172d',
+      'bg-elevated': '#17213e',
+      surface: '#1c284a',
+      'surface-hover': '#26365f',
+      border: '#2b385c',
+      'border-strong': '#435b92',
+      fg: '#f2f5ff',
+      'fg-muted': '#aeb9d6',
+      'fg-subtle': '#7784a7',
+      accent: '#557cff',
+      'accent-fg': '#ffffff',
       ok: '#4ade80',
       warn: '#fbbf24',
       danger: '#f87171',
@@ -257,8 +257,11 @@ export function applyThemeToDocument(theme: Theme): void {
   const resolved = resolveEffectiveTokens(theme)
   for (const { key } of THEME_TOKENS) {
     const custom = theme.colors[key]
-    if (custom && isValidHex(custom)) {
-      root.style.setProperty('--' + key, normalizeHex(custom))
+    const color = custom && isValidHex(custom) ? normalizeHex(custom) : resolved[key]
+    if (key === 'bg' || key === 'bg-elevated' || key === 'surface' || key === 'surface-hover') {
+      root.style.setProperty('--' + key, `color-mix(in srgb, ${color} calc(var(--window-opacity, 0.92) * 100%), transparent)`)
+    } else if (custom && isValidHex(custom)) {
+      root.style.setProperty('--' + key, color)
     } else if (active === 'ink') {
       root.style.setProperty('--' + key, resolved[key])
     } else {

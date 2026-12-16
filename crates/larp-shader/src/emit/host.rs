@@ -15,7 +15,7 @@ use crate::dxbc::{Container, FourCC};
 // sherex-key-skip: begin
 /// Borrowed inputs to one D3D12 creation call. The GPU layer can protect
 /// this call without wrapping Rust code in SEH (VODKA 0.7.0's compiler guard;
-/// Sherex AMD: outside the translation key, no translation changes).
+/// Pixeladão: outside the translation key, no translation changes).
 pub enum PipelineDesc<'a> {
     Compute(&'a ID3D12Device, &'a D3D12_COMPUTE_PIPELINE_STATE_DESC),
     Graphics(&'a ID3D12Device, &'a D3D12_GRAPHICS_PIPELINE_STATE_DESC),
@@ -37,7 +37,7 @@ pub unsafe fn create_pipeline(desc: PipelineDesc<'_>) -> windows::core::Result<I
 // sherex-key-skip: end
 
 // sherex-key-skip: begin
-/// Sherex AMD 2.0.29: who makes the checks' pipelines in the shader preparation, once set: the GPU
+/// Pixeladão 2.0.29: who makes the checks' pipelines in the shader preparation, once set: the GPU
 /// layer's compiler guard (`larp_gpu::pipeline::guard_prepared_pipelines`), so that a fault of the
 /// driver's shader compiler on one program refuses that program instead of ending the preparation
 /// (the players' logs of 13-14/12: 52 preparations on 18 PCs ended at amdxc64.dll+0xd7d444, a read

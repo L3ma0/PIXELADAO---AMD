@@ -1,4 +1,4 @@
-//! Sherex AMD 1.17: the Lafy Music radio's own settings, read and written by the launcher's Lafy Music
+//! Pixeladão 1.17: the Lafy Music radio's own settings, read and written by the launcher's Lafy Music
 //! page: Local Music's folder, the YouTube links, the source Custom starts on, and the Spotify and
 //! YouTube switches. Lafy Music (dukezaummm, from kunaiss's GTA 6 Custom Radio Station) keeps them
 //! beside its plugin, in `plugins\lafy-custom-radio\` next to vodka.exe (`plugins\gta6-custom-radio\`
@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 const DATA: &str = "plugins\\lafy-custom-radio";
 const OLD_DATA: &str = "plugins\\gta6-custom-radio";
 
-/// Sherex AMD 2.0: the data folder of a Lafy Music before 1.3.3 (the player's songs, links and
+/// Pixeladão 2.0: the data folder of a Lafy Music before 1.3.3 (the player's songs, links and
 /// settings) becomes the new one where that is not there yet, as the plugin itself does at its
 /// start: the launcher's page reads and writes the new one before the game has run.
 pub fn migrate(root: &Path) {

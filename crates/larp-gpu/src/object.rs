@@ -160,7 +160,7 @@ pub(crate) fn release_boxed_held<T, G>(this: This, hold: impl FnOnce() -> G) -> 
     match refs.fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_sub(1)) {
         Ok(1) => {
             let held = hold();
-            // Sherex AMD: only this object's entries, by range (was a `retain` over the
+            // Pixeladão: only this object's entries, by range (was a `retain` over the
             // whole map under its lock at every last release: O(all objects) per release,
             // and this runs at every object the title lets go).
             {

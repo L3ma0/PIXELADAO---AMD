@@ -407,7 +407,7 @@ pub(crate) fn dispatch(ctx: &Context, ctx_flags: u32, desc: *const u8, title_lis
             let sharpness = crate::sharpen::strength();
             d.sharpen = u8::from(sharpness > 0.0);
             d.sharpness = sharpness;
-            // Sherex AMD: the pre-exposure guarded as the DLSS path guards it, and the history
+            // Pixeladão: the pre-exposure guarded as the DLSS path guards it, and the history
             // reset at the first good frame after a bad one ([`guard_pre_exposure`]).
             let (pre_exposure, reset) = guard_pre_exposure(d.pre_exposure, d.reset != 0);
             d.pre_exposure = pre_exposure;
@@ -474,7 +474,7 @@ static BAD_PRE_EXPOSURE: AtomicBool = AtomicBool::new(false);
 /// Dispatches whose pre-exposure was replaced.
 static BAD_PRE_EXPOSURES: AtomicU64 = AtomicU64::new(0);
 
-/// Sherex AMD: the title's pre-exposure where FSR can use it (finite and above 0), else 1, as
+/// Pixeladão: the title's pre-exposure where FSR can use it (finite and above 0), else 1, as
 /// the DLSS path has always done (`dlss.rs` `sanitize_pre_exposure`). FSR divides the colour by
 /// it: a 0, a NaN or an infinity there (seen around loading screens and cuts) blows the picture
 /// out to white, and what it writes into the upscaler's history stays as grain until a reset.

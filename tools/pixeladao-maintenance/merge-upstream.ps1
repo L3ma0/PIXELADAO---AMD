@@ -1,11 +1,11 @@
-# Sherex AMD: brings one VODKA release's changes onto the Sherex sources, keeping every Sherex
+# Pixeladão: brings one VODKA release's changes onto the Pixeladão sources, keeping every Pixeladão
 # change (the AMD translator, the AMD shaders, the AMD safeguards, the launcher).
 #
-#   .sherex\merge-upstream.ps1 -From v0.5.2 -To v0.5.3
+#   tools/pixeladao-maintenance\merge-upstream.ps1 -From v0.5.2 -To v0.5.3
 #
 # It fetches both tags from skuza-oss/vodka and applies the difference between them with a
 # three-way merge (git apply --3way). VODKA's .github/ and scripts/ (its CI and its NVIDIA
-# packaging) and the launcher's version files (Sherex has its own version) are left out.
+# packaging) and the launcher's version files (Pixeladão has its own version) are left out.
 #
 # Exit codes: 0 applied cleanly (staged, not committed); 2 conflicts (the files are listed, the
 # tree is left with the conflict markers for a person to resolve); 3 the release needs a person
@@ -17,7 +17,7 @@ param(
     [string]$Upstream = 'https://github.com/skuza-oss/vodka.git'
 )
 $ErrorActionPreference = 'Stop'
-$root = Split-Path -Parent $PSScriptRoot
+$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Set-Location $root
 
 function Invoke-Git([Parameter(ValueFromRemainingArguments = $true)][string[]]$GitArgs) {
@@ -25,13 +25,13 @@ function Invoke-Git([Parameter(ValueFromRemainingArguments = $true)][string[]]$G
     if ($LASTEXITCODE -ne 0) { throw "git $($GitArgs -join ' ') saiu com $LASTEXITCODE" }
 }
 
-Invoke-Git fetch --no-tags --quiet $Upstream "+refs/tags/${From}:refs/sherex-upstream/from" "+refs/tags/${To}:refs/sherex-upstream/to"
+Invoke-Git fetch --no-tags --quiet $Upstream "+refs/tags/${From}:refs/pixeladao-upstream/from" "+refs/tags/${To}:refs/pixeladao-upstream/to"
 
 $exclude = @(
     ':(exclude).github',
     ':(exclude)scripts',
     # Taken whole from VODKA below: its change log, and its README (README-VODKA.md here; the
-    # README.md of this repository is Sherex's).
+    # README.md of this repository is Pixeladão's).
     ':(exclude)CHANGELOG.md',
     ':(exclude)README.md',
     ':(exclude)launcher/package.json',
@@ -39,17 +39,17 @@ $exclude = @(
     ':(exclude)launcher/src-tauri/Cargo.lock',
     ':(exclude)launcher/src-tauri/tauri.conf.json'
 )
-$changed = & git diff --name-only refs/sherex-upstream/from refs/sherex-upstream/to -- . @exclude
+$changed = & git diff --name-only refs/pixeladao-upstream/from refs/pixeladao-upstream/to -- . @exclude
 if (-not $changed) { "Nada da VODKA $To para aplicar."; exit 4 }
 "VODKA $From -> ${To}: $(@($changed).Count) arquivo(s)"
 
 # The engine asks for one Agility SDK version (apps/larp/src/agility.rs); its DLLs come in the
 # package from the previous release, so a release that moves it needs a person.
-$agility = & git diff refs/sherex-upstream/from refs/sherex-upstream/to -- apps/larp/src/agility.rs
+$agility = & git diff refs/pixeladao-upstream/from refs/pixeladao-upstream/to -- apps/larp/src/agility.rs
 if ($agility) { "A VODKA $To muda a versao do Agility SDK (apps/larp/src/agility.rs): precisa de revisao."; exit 3 }
 
-$patch = Join-Path ([IO.Path]::GetTempPath()) "sherex-vodka-$To.patch"
-& git diff --binary --full-index --output="$patch" refs/sherex-upstream/from refs/sherex-upstream/to -- . @exclude
+$patch = Join-Path ([IO.Path]::GetTempPath()) "pixeladao-vodka-$To.patch"
+& git diff --binary --full-index --output="$patch" refs/pixeladao-upstream/from refs/pixeladao-upstream/to -- . @exclude
 if ($LASTEXITCODE -ne 0) { throw 'git diff falhou' }
 
 # (cmd keeps git's messages on stderr from stopping a Windows PowerShell 5.1 script.)
@@ -59,7 +59,7 @@ $applied = $LASTEXITCODE
 $ErrorActionPreference = 'Stop'
 
 foreach ($pair in @(@('CHANGELOG.md', 'CHANGELOG.md'), @('README.md', 'README-VODKA.md'))) {
-    $text = & git show "refs/sherex-upstream/to:$($pair[0])"
+    $text = & git show "refs/pixeladao-upstream/to:$($pair[0])"
     if ($LASTEXITCODE -eq 0) {
         [IO.File]::WriteAllText((Join-Path $root $pair[1]), (($text -join "`n") + "`n"), [Text.UTF8Encoding]::new($false))
         & git add -- $pair[1]

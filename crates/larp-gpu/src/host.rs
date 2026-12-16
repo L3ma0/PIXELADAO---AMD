@@ -783,13 +783,13 @@ fn sweep() {
     }
     crate::pipeline::save_lists_soon();
     crate::drivercache::start();
-    // Sherex AMD 2.0.38: the memory smoother, once a second (it decides whether the card or the
+    // Pixeladão 2.0.38: the memory smoother, once a second (it decides whether the card or the
     // PC's memory is comfortable; the releases below follow it).
     crate::smoother::tick();
     crate::shadow::let_go_idle();
     crate::heaps::trim_idle_card_spare();
     crate::heaps::kinds_line();
-    // Sherex AMD 2.0.29: the card's memory the system moved to the PC's, brought back (`crate::recover`).
+    // Pixeladão 2.0.29: the card's memory the system moved to the PC's, brought back (`crate::recover`).
     crate::recover::second();
     let finished = finished();
     crate::shadow::trim_uploads(finished, now);
@@ -1659,7 +1659,7 @@ pub fn on_report(report: fn()) {
 }
 
 /// What the runtime runs with each report in every build, release too
-/// (`larp-hle` gameinput's line; Sherex AMD 1.17: the detail governor, `larp-hle` settings).
+/// (`larp-hle` gameinput's line; Pixeladão 1.17: the detail governor, `larp-hle` settings).
 static ON_EVERY_REPORT: Mutex<Vec<fn()>> = Mutex::new(Vec::new());
 
 /// Adds to what the runtime runs with each report, in every build.
@@ -1985,7 +1985,7 @@ fn checked_device(
             crate::nvprofile::apply();
         });
     } else if usage == HostUse::Gameplay {
-        // Sherex AMD 2.1.28: on an AMD (or Intel) card the MFG Unlocker the launcher asks for
+        // Pixeladão 2.1.28: on an AMD (or Intel) card the MFG Unlocker the launcher asks for
         // (`LARP_MFG_UNLOCKER`) runs XeSS frame generation beyond 2x (its "XeMFG standalone", which
         // takes the swap chain over): loaded before the device, as on NVIDIA, so it is there before
         // any swap chain is made.
@@ -2205,7 +2205,7 @@ fn create(usage: HostUse) -> windows::core::Result<Host> {
         let messages = debug
             .then(|| device.cast::<ID3D12InfoQueue>().ok())
             .flatten();
-        // Sherex AMD: the vendor is known before the queues are made, so `queues::compute_type`
+        // Pixeladão: the vendor is known before the queues are made, so `queues::compute_type`
         // (VODKA 0.5.0's async compute, off by default on AMD) already sees an AMD host.
         let adapter = CreateDXGIFactory2::<IDXGIFactory4>(DXGI_CREATE_FACTORY_FLAGS(0))
             .and_then(|factory| factory.EnumAdapterByLuid::<IDXGIAdapter3>(device.GetAdapterLuid()))
@@ -2220,7 +2220,7 @@ fn create(usage: HostUse) -> windows::core::Result<Host> {
         let amd = adapter.as_ref().and_then(|a| a.GetDesc1().ok()).is_some_and(|d| d.VendorId == 0x1002) && !on_wine();
         larp_shader::emit::set_host_amd(amd);
         crate::cardmem::set_amd(amd);
-        // Sherex AMD (from clancy-larp): the RX 6000 fix of one compute program's heap indices
+        // Pixeladão (from clancy-larp): the RX 6000 fix of one compute program's heap indices
         // (`larp_shader::emit::set_host_rdna2`), by the card's PCI device id (Navi 21-24).
         let rdna2 = amd
             && adapter
@@ -2247,7 +2247,7 @@ fn create(usage: HostUse) -> windows::core::Result<Host> {
         let event = CreateEventW(None, false, false, None)?;
         let rtv_size = device.GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
         let dsv_size = device.GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_DSV);
-        // Sherex AMD: the card as Windows names it (the AMD line below used to say
+        // Pixeladão: the card as Windows names it (the AMD line below used to say
         // "VIctory RX 6600" on every AMD card, an RX 9070 XT too).
         if let Some(d) = adapter.as_ref().and_then(|a| a.GetDesc1().ok()) {
             let end = d.Description.iter().position(|&c| c == 0).unwrap_or(d.Description.len());
@@ -10206,7 +10206,7 @@ impl Host {
 
     /// Runs closed lists and waits for them, and with [`late`] for
     /// everything sent to the card before them, which is settled first.
-    /// Sherex AMD 2.0.29: waits until the card has run everything sent to the host's queues so far
+    /// Pixeladão 2.0.29: waits until the card has run everything sent to the host's queues so far
     /// (graphics, compute, copies), at most `timeout_ms` in all; false if it did not (`crate::recover`
     /// then gives up: a queue may be waiting for a fence the title signals later).
     pub(crate) fn wait_queues_idle(&self, timeout_ms: u32) -> bool {
@@ -14841,7 +14841,7 @@ struct Presenter {
     ahead: Vec<(HostList, u64)>,
     hwnd: HWND,
     meter: Meter,
-    /// Sherex AMD: the swap chain was in exclusive fullscreen when its buffers were last made
+    /// Pixeladão: the swap chain was in exclusive fullscreen when its buffers were last made
     /// ([`exclusive_asked`]).
     fullscreen: bool,
 }
@@ -15546,7 +15546,7 @@ impl Host {
                 return None;
             }
         }
-        // Sherex AMD: exclusive fullscreen entered or left (on the window's thread, `alt_enter`,
+        // Pixeladão: exclusive fullscreen entered or left (on the window's thread, `alt_enter`,
         // or by Windows at Alt+Tab): the buffers are made again for it, as DXGI asks.
         if exclusive_asked() {
             let mut full = windows::core::BOOL(0);
@@ -15859,7 +15859,7 @@ impl Host {
                     false
                 }
             };
-            // Sherex AMD: a present in exclusive fullscreen may not name tearing (FreeSync still
+            // Pixeladão: a present in exclusive fullscreen may not name tearing (FreeSync still
             // follows the frames there).
             TEARING.store(
                 !no_tearing && !oversized && !exclusive_asked() && asked.is_ok() && tearing.as_bool(),
@@ -16223,7 +16223,7 @@ impl Host {
         Some([own.Budget, own.CurrentUsage, shared.Budget, shared.CurrentUsage])
     }
 
-    /// Sherex AMD (VIctory 8 GB): `LARP_VRAM_RESERVE_PCT` (1 to 95; unset or 0: nothing reserved, as
+    /// Pixeladão (VIctory 8 GB): `LARP_VRAM_RESERVE_PCT` (1 to 95; unset or 0: nothing reserved, as
     /// before): asks the system to keep that share of `budget` (the card's budget the layer goes by)
     /// resident for this process (`SetVideoMemoryReservation`), at most what it says could still be
     /// reserved; set again when the amount wanted moves by 256 MB or more. On an 8 GB card with other
@@ -16955,7 +16955,7 @@ extern "system" fn window_proc(
     }
     // SAFETY: the default handling for our window.
     let done = unsafe { DefWindowProcW(hwnd, message, wparam, lparam) };
-    // Sherex AMD: cropped, the borderless window is bigger than its monitor ([`crop_asked`]);
+    // Pixeladão: cropped, the borderless window is bigger than its monitor ([`crop_asked`]);
     // Windows caps a window's size at about the desktop's unless told otherwise.
     if message == WM_GETMINMAXINFO && crop_asked() && lparam.0 != 0 {
         // SAFETY: WM_GETMINMAXINFO's lParam is the MINMAXINFO to fill.
@@ -16968,7 +16968,7 @@ extern "system" fn window_proc(
     done
 }
 
-/// Sherex AMD: the launcher's "Cortar" (`LARP_BORDERLESS_CROP=1`): borderless, a picture of
+/// Pixeladão: the launcher's "Cortar" (`LARP_BORDERLESS_CROP=1`): borderless, a picture of
 /// another aspect than the monitor's is enlarged keeping its aspect until it covers the whole
 /// monitor, and what passes the monitor's edges is cut (no bars, no stretch). Not under Wine,
 /// nor with `LARP_BORDERLESS_STRETCH`.
@@ -16983,10 +16983,10 @@ pub(crate) fn crop_asked() -> bool {
     })
 }
 
-/// Sherex AMD: the cropped window has a region cut to its monitor ([`fit_borderless`]).
+/// Pixeladão: the cropped window has a region cut to its monitor ([`fit_borderless`]).
 static CROP_REGION: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Sherex AMD: takes the region cut to the monitor off `hwnd`, if it has one.
+/// Pixeladão: takes the region cut to the monitor off `hwnd`, if it has one.
 fn clear_crop_region(hwnd: HWND) {
     if CROP_REGION.swap(false, Ordering::AcqRel) {
         // SAFETY: our window, on its thread; no region is the whole window.
@@ -17000,11 +17000,11 @@ fn clear_crop_region(hwnd: HWND) {
 /// safely on its own Win32 message-loop thread.
 const WM_APP_BORDERLESS: u32 = WM_APP + 0x4C;
 
-/// Sherex AMD: private message to the shown window: enter (1) or leave (0) exclusive fullscreen,
+/// Pixeladão: private message to the shown window: enter (1) or leave (0) exclusive fullscreen,
 /// on the window's own thread (DXGI sends it messages as it switches).
 const WM_APP_EXCLUSIVE: u32 = WM_APP + 0x4D;
 
-/// Sherex AMD: exclusive fullscreen asked (`LARP_DISPLAY_MODE=exclusive`, the launcher's "Tela cheia
+/// Pixeladão: exclusive fullscreen asked (`LARP_DISPLAY_MODE=exclusive`, the launcher's "Tela cheia
 /// exclusiva (RSR)"): the screen is set to the game's output size, which the driver's Radeon
 /// Super Resolution needs (a borderless window is composed by Windows at the screen's own size,
 /// so RSR has nothing to scale). Not with Intel's frame generation, whose swap chain is its own.
@@ -17021,19 +17021,19 @@ pub(crate) fn exclusive_asked() -> bool {
     })
 }
 
-/// Sherex AMD: the player's wish for exclusive fullscreen now (Alt+Enter turns it off and on).
+/// Pixeladão: the player's wish for exclusive fullscreen now (Alt+Enter turns it off and on).
 static EXCLUSIVE_WANTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
-/// Sherex AMD: refusals of exclusive fullscreen in a row; at [`EXCLUSIVE_TRIES`] it is given up.
+/// Pixeladão: refusals of exclusive fullscreen in a row; at [`EXCLUSIVE_TRIES`] it is given up.
 static EXCLUSIVE_FAILS: AtomicU32 = AtomicU32::new(0);
 const EXCLUSIVE_TRIES: u32 = 5;
 
-/// Sherex AMD: the swap chain, for the window's thread to switch it ([`exclusive_message`]).
+/// Pixeladão: the swap chain, for the window's thread to switch it ([`exclusive_message`]).
 struct Chain(IDXGISwapChain3);
 // SAFETY: DXGI's swap chain is free-threaded; the window's thread only switches its state.
 unsafe impl Send for Chain {}
 static EXCLUSIVE_CHAIN: Mutex<Option<Chain>> = Mutex::new(None);
 
-/// Sherex AMD: on the shown window's thread, in exclusive fullscreen mode: our message, coming
+/// Pixeladão: on the shown window's thread, in exclusive fullscreen mode: our message, coming
 /// back to the game (enter again), and Alt+Enter (leave or enter). `None`: not ours.
 fn exclusive_message(hwnd: HWND, message: u32, wparam: usize, lparam: isize) -> Option<bool> {
     const ALT: isize = 1 << 29;
@@ -17065,7 +17065,7 @@ fn exclusive_message(hwnd: HWND, message: u32, wparam: usize, lparam: isize) -> 
     }
 }
 
-/// Sherex AMD: puts the swap chain in or out of exclusive fullscreen, the screen set to the
+/// Pixeladão: puts the swap chain in or out of exclusive fullscreen, the screen set to the
 /// game's output size at its highest refresh rate; the present remakes the buffers
 /// (`Host::present`). Given up, with a line, after [`EXCLUSIVE_TRIES`] refusals in a row.
 fn switch_exclusive(enter: bool) {
@@ -17086,7 +17086,7 @@ fn switch_exclusive(enter: bool) {
         }
         let size = SWAPCHAIN_SIZE.load(Ordering::Acquire);
         let (width, height) = ((size >> 32) as u32, (size & 0xFFFF_FFFF) as u32);
-        // Sherex AMD: the launcher's "Preencher a tela inteira" (`LARP_BORDERLESS_STRETCH=1`): the
+        // Pixeladão: the launcher's "Preencher a tela inteira" (`LARP_BORDERLESS_STRETCH=1`): the
         // screen stretches a mode of another aspect over the whole panel, no black bars (the
         // driver's own GPU scaling setting can still override it).
         let stretch = std::env::var("LARP_BORDERLESS_STRETCH")
@@ -17135,7 +17135,7 @@ fn switch_exclusive(enter: bool) {
     }
 }
 
-/// Sherex AMD: the screen's mode of `width` x `height` with the highest refresh rate, else the
+/// Pixeladão: the screen's mode of `width` x `height` with the highest refresh rate, else the
 /// closest one Windows has; `None` when the screen lists none.
 fn exclusive_mode(chain: &IDXGISwapChain3, width: u32, height: u32) -> Option<DXGI_MODE_DESC> {
     // SAFETY: plain DXGI queries into buffers of the sizes given.
@@ -17414,7 +17414,7 @@ fn fit_aspect(mw: i32, mh: i32, sw: u32, sh: u32) -> (i32, i32, i32, i32) {
     (0, 0, mw, mh)
 }
 
-/// Sherex AMD: covers `(mw, mh)` with `(sw, sh)` preserving aspect ratio, centred, the sides
+/// Pixeladão: covers `(mw, mh)` with `(sw, sh)` preserving aspect ratio, centred, the sides
 /// past the monitor cut ([`crop_asked`]); returns `(ox, oy, w, h)`, `ox`/`oy` 0 or negative.
 /// Under 1% past an edge is stretched instead, as [`fit_aspect`] does with bars.
 fn cover_aspect(mw: i32, mh: i32, sw: u32, sh: u32) -> (i32, i32, i32, i32) {
@@ -17739,7 +17739,7 @@ fn fit_borderless(hwnd: HWND) -> Option<Fit> {
             borderless_h,
             SWP_NOOWNERZORDER | SWP_FRAMECHANGED | z_flags,
         );
-        // Sherex AMD: cropped past the monitor's edges, with another monitor the part past them
+        // Pixeladão: cropped past the monitor's edges, with another monitor the part past them
         // would show there: the window is cut to its own monitor (window coordinates).
         if crop && (fit_w > mw || fit_h > mh) && GetSystemMetrics(SM_CMONITORS) > 1 {
             use windows::Win32::Graphics::Gdi::{CreateRectRgn, SetWindowRgn};

@@ -552,7 +552,7 @@ pub fn rules_for(container: &[u8]) -> [u8; 32] {
         any = true;
     }
 // sherex-key-skip: begin
-    // Sherex AMD: the RDNA 2 heap indices marked non-uniform (`lower::heap_nonuniform_of`).
+    // Pixeladão: the RDNA 2 heap indices marked non-uniform (`lower::heap_nonuniform_of`).
     if super::lower::heap_nonuniform_of(h) {
         f.u64(0x5348_5258_0001);
         any = true;

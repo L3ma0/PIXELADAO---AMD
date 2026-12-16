@@ -1,4 +1,4 @@
-//! Sherex AMD: the settings menu over the game (F10) in Portuguese, where the player's language
+//! Pixeladão: the settings menu over the game (F10) in Portuguese, where the player's language
 //! is. The menu asks here for its own text ([`t`]), for the options' names and what they do (by
 //! their key, [`SETTINGS`]), for the values it shows ([`value`]), for when a change takes effect
 //! ([`when`]), for the bindings' names ([`control`]) and for the status lines other modules give
@@ -235,7 +235,7 @@ const STATUS: &[(&str, &str)] = &[
     ("FSR {} answers.", "O FSR {} responde."),
     ("XeSS answers.", "O XeSS responde."),
     ("XeSS {} answers.", "O XeSS {} responde."),
-    ("Needs the layer's upscaler (DLSS or FSR) on.", "Precisa do upscaler do Sherex (DLSS ou FSR) ligado."),
+    ("Needs the layer's upscaler (DLSS or FSR) on.", "Precisa do upscaler do Pixeladão (DLSS ou FSR) ligado."),
     ("{}: taken at the title's next present.", "{}: vale no próximo quadro do jogo."),
     (
         "DLSS generates {} to each frame ({}x); Streamline shows and paces them.",
@@ -277,7 +277,7 @@ const STATUS: &[(&str, &str)] = &[
     ("{} failed: {}.", "{} falhou: {}."),
     (
         "not in effect: the title's band choice is not the layer's on this build",
-        "sem efeito: nesta versão do jogo a escolha de nível não é a do Sherex",
+        "sem efeito: nesta versão do jogo a escolha de nível não é a do Pixeladão",
     ),
     ("Crowd density hooks are unavailable for this build.", "Os hooks de densidade de pedestres não existem nesta versão do jogo."),
     ("Traffic density hooks are unavailable for this build.", "Os hooks de densidade de trânsito não existem nesta versão do jogo."),
@@ -375,8 +375,8 @@ const SETTINGS: &[(&str, &str, &str)] = &[
     ("upscaler_sharpening", "Nitidez do upscaler", "Força da nitidez da imagem com upscale (desligado até 1.0): usa AMD RCAS ou CAS no DLSS, o RCAS do próprio FSR no FSR, nenhuma com o upscaler do jogo."),
     ("upscaler_sharpener", "Nitidez do DLSS", "Filtro de nitidez usado com DLSS: AMD RCAS (anti-ringing + redução de ruído, padrão) ou AMD CAS (microcontraste adaptativo). Muda na hora."),
     ("ray_reconstruction", "Ray Reconstruction", "Usa o DLSS para remover ruído de reflexos e sombras com ray tracing. Requer nvngx_dlssd.dll. Os filtros espaciais do jogo são configurados no início."),
-    ("frame_generation", "Geração de quadros", "Quadros gerados entre os do jogo: um, dois ou três para cada (2x a 4x; o FSR faz 2x, 3x e 4x com quadros que o Sherex cria dos vetores de movimento; o XeSS faz 2x em NVIDIA/AMD e até 4x na Intel Arc). Precisa de upscale DLSS, FSR ou XeSS."),
-    ("frame_generator", "Gerador de quadros", "O que gera os quadros entre os do jogo: DLSS (NVIDIA RTX 40/50), AMD FSR (2x em qualquer placa; 3x e 4x com quadros que o Sherex cria) ou Intel XeSS (2x em NVIDIA/AMD, 2x a 4x na Intel Arc; libxess_fg.dll e libxell.dll na pasta xess; vale ao reiniciar)."),
+    ("frame_generation", "Geração de quadros", "Quadros gerados entre os do jogo: um, dois ou três para cada (2x a 4x; o FSR faz 2x, 3x e 4x com quadros que o Pixeladão cria dos vetores de movimento; o XeSS faz 2x em NVIDIA/AMD e até 4x na Intel Arc). Precisa de upscale DLSS, FSR ou XeSS."),
+    ("frame_generator", "Gerador de quadros", "O que gera os quadros entre os do jogo: DLSS (NVIDIA RTX 40/50), AMD FSR (2x em qualquer placa; 3x e 4x com quadros que o Pixeladão cria) ou Intel XeSS (2x em NVIDIA/AMD, 2x a 4x na Intel Arc; libxess_fg.dll e libxell.dll na pasta xess; vale ao reiniciar)."),
     ("reflex", "NVIDIA Reflex", "O driver inicia o tick de jogo de cada quadro o mais tarde que a placa aguenta, então o que o controle faz aparece antes. Boost também mantém a placa no clock máximo. Placas NVIDIA."),
     ("texture_detail", "Detalhe das texturas", "Texturas transmitidas um ou dois níveis mais grosseiras do que o jogo pede, em qualquer distância: cada nível a menos tira cerca de três quartos da memória das texturas mais próximas na placa. Para placas cuja memória enche (a linha VRAM do painel, F9)."),
     ("depth_of_field", "Profundidade de campo", "Experimental. Desligado: sem desfoque de profundidade de campo, tudo fica em foco."),

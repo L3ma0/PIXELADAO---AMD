@@ -126,7 +126,7 @@ const RUNTIME_ONLY: &[&str] = &[
     // Input and prompts. Keep these exact so an unrelated new switch
     // still participates in the identity by default.
     "LARP_MOUSE_RAW_THREAD",
-    // Sherex AMD: the launcher's paths, presentation, input and frame-pacing switches, so the
+    // Pixeladão: the launcher's paths, presentation, input and frame-pacing switches, so the
     // preparation and the game (and the .cmd) share one manifest.
     "LARP_DATA_DIR",
     "LARP_GAME_DIR",
@@ -185,18 +185,18 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_MMCSS_RELAY",
     "LARP_ALIAS_TILED",
     "LARP_LATEWARP_PATH",
-    // Sherex AMD (VIctory 8 GB, rtheaps): the heaps' sizes (memory layout: no pipeline description follows)
+    // Pixeladão (VIctory 8 GB, rtheaps): the heaps' sizes (memory layout: no pipeline description follows)
     "LARP_RT_HEAPS",
     "LARP_RT_HEAP_MB",
     "LARP_TILE_HEAP_MB",
     "LARP_CARD_HEAP_MB",
-    // Sherex AMD (VIctory 8 GB): the disk readers and the store kept in RAM (no pipeline description follows)
+    // Pixeladão (VIctory 8 GB): the disk readers and the store kept in RAM (no pipeline description follows)
     "LARP_DSTORAGE_WORKERS",
-    // Sherex AMD 1.17: the disk readers' priority and its A/B in one session.
+    // Pixeladão 1.17: the disk readers' priority and its A/B in one session.
     "LARP_DSTORAGE_PRIORITY",
     "LARP_AB_DSTORAGE_PRIORITY",
     "LARP_AB_MINUTES",
-    // Sherex AMD 1.17: the card budget's headroom under the system's, the shrinking stream budget.
+    // Pixeladão 1.17: the card budget's headroom under the system's, the shrinking stream budget.
     "LARP_CARD_HEADROOM_MB",
     "LARP_STREAM_SHRINK",
     "LARP_POOL_LIMIT",
@@ -206,10 +206,10 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_DETAIL_GOVERNOR",
     "LARP_PRELOAD_NO_DEPTH",
     "LARP_DSTORAGE_RAM_MB",
-    // Sherex AMD (VIctory 8 GB): the card's memory reserved and the shared memory's guard (no pipeline description follows)
+    // Pixeladão (VIctory 8 GB): the card's memory reserved and the shared memory's guard (no pipeline description follows)
     "LARP_VRAM_RESERVE_PCT",
     "LARP_SHARED_GUARD",
-    // Sherex AMD (VIctory 8 GB): the automatic texture drop's switch (which levels the title streams, no pipeline description follows)
+    // Pixeladão (VIctory 8 GB): the automatic texture drop's switch (which levels the title streams, no pipeline description follows)
     "LARP_AUTO_TEXTURES",
     "LARP_PRESSURE_PAST_BUDGET",
     "LARP_ARENA_KEEP",
@@ -819,7 +819,7 @@ mod tests {
             assert_eq!(entries.get(&name(1)), Some(&name(2)));
         }
         for key in [
-            // Sherex AMD: every `LARP_DS_` key is runtime-only (`RUNTIME_ONLY_PREFIXES`), an unknown one too, and
+            // Pixeladão: every `LARP_DS_` key is runtime-only (`RUNTIME_ONLY_PREFIXES`), an unknown one too, and
             // so is `LARP_MIP_BIAS` (1.10.28: prepared pipelines stay valid in the game).
             "LARP_INPUT_SCRIPT_2", "LARP_SHADER_REPLACE", "LARP_DLSS_INT8", "LARP_RT", "LARP_AMD_GLASS_PREPASS", "VKD3D_CONFIG",
         ] {

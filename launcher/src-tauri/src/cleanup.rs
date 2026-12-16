@@ -1,8 +1,8 @@
-//! Sherex AMD: "Limpeza total": every folder and file the Sherex keeps outside the game,
+//! Pixeladão: "Limpeza total": every folder and file the Pixeladão keeps outside the game,
 //! removed in one go, for a clean start after a bug (no hunting folder by folder).
 //!
 //! Removed: the shader and pipeline caches, the logs, the launcher's settings (the game folder
-//! is kept), the title's settings.ini and temp files, and what the old Sherex scripts left
+//! is kept), the title's settings.ini and temp files, and what the old Pixeladão scripts left
 //! beside the program (logs, cache, jogo.txt, *.bak). Saves (the title's `saves`/`storage` and
 //! the launcher's save library) stay unless `keep_saves` is false. The program's own files and
 //! the game's files are never touched, nor `webview/` (the launcher's window uses it).
@@ -28,11 +28,11 @@ pub struct Report {
     pub freed: u64,
 }
 
-/// Sherex AMD 2.0: the cache's generation: a launcher whose config has an older one asks to clean
+/// Pixeladão 2.0: the cache's generation: a launcher whose config has an older one asks to clean
 /// the cache and prepare the shaders again (a new engine and translator: what the old ones left is
 /// of no use and holds the disk), once.
 pub const CACHE_EPOCH: u32 = 2;
-/// Sherex AMD 2.0: left in the launcher's folder when an update was confirmed: the next start
+/// Pixeladão 2.0: left in the launcher's folder when an update was confirmed: the next start
 /// cleans the cache and prepares the shaders without asking again.
 const CLEAN_MARK: &str = "limpar-cache-pendente.txt";
 
@@ -48,10 +48,10 @@ pub struct CacheCheck {
     pub epoch: u32,
 }
 
-/// Sherex AMD 2.0: an update was confirmed with the cache's clean ([`CLEAN_MARK`]).
+/// Pixeladão 2.0: an update was confirmed with the cache's clean ([`CLEAN_MARK`]).
 pub fn mark_clean(base: &Path) -> Result<()> {
     fs::create_dir_all(base)?;
-    fs::write(base.join(CLEAN_MARK), "O launcher do Sherex AMD apaga o cache e prepara os shaders na próxima abertura (atualização confirmada).\r\n")?;
+    fs::write(base.join(CLEAN_MARK), "O launcher Pixeladão apaga o cache e prepara os shaders na próxima abertura (atualização confirmada).\r\n")?;
     Ok(())
 }
 
@@ -65,7 +65,7 @@ pub fn cache_check(config: &Config, base: &Path) -> CacheCheck {
     }
 }
 
-/// Sherex AMD 2.0: the shader and pipeline caches removed (the cache folder and the old leftovers
+/// Pixeladão 2.0: the shader and pipeline caches removed (the cache folder and the old leftovers
 /// beside the program), and the update's mark; saves and settings stay.
 pub fn clean_cache(config: &Config, base: &Path) -> Result<Report> {
     let running = crate::pcsetup::processes();

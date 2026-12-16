@@ -196,16 +196,16 @@
   "pt": "Preparando <b>shaders</b>"
  },
  {
-  "en": "Set up <b>Sherex</b>",
-  "pt": "Configure o <b>Sherex</b>"
+  "en": "Set up <b>Pixeladão</b>",
+  "pt": "Configure o <b>Pixeladão</b>"
  },
  {
   "en": "Ready to <b>play</b>",
   "pt": "Pronto para <b>jogar</b>"
  },
  {
-  "en": "Two steps: point Sherex at the game and at vodka.exe. Everything else is set up for you.",
-  "pt": "Dois passos: indique ao Sherex o jogo e o vodka.exe. O resto é configurado para você."
+  "en": "Two steps: choose the game folder and the bundled engine. Everything else is set up for you.",
+  "pt": "Dois passos: escolha a pasta do jogo e o motor incluído. O restante é configurado para você."
  },
  {
   "en": "Checks your PC for the usual causes of crashes and low FPS, and fixes them in one click.",
@@ -888,18 +888,6 @@
   "pt": "Telas principais"
  },
  {
-  "en": "Join the VODKA server on Fluxer",
-  "pt": "Entre no servidor VODKA no Fluxer"
- },
- {
-  "en": "Downloads new Sherex AMD versions from GitHub and installs them on its own (your settings, saves and cache are kept). Off: only notifies.",
-  "pt": "Baixa do GitHub e instala sozinho as versões novas do Sherex AMD (suas configurações, saves e cache ficam). Desligado: só avisa."
- },
- {
-  "en": "VODKA update",
-  "pt": "Atualização do VODKA"
- },
- {
   "en": "Show details",
   "pt": "Mostrar detalhes"
  },
@@ -1432,8 +1420,8 @@
   "pt": "Segurar ray tracing ao entrar no mundo"
  },
  {
-  "en": "Frames without ray tracing on each world entry (AMD cards froze there). Sherex default: 300.",
-  "pt": "Quadros sem ray tracing a cada entrada no mundo (as AMD travavam ali). Padrão do Sherex: 300."
+  "en": "Frames without ray tracing on each world entry (AMD cards froze there). Pixeladão default: 300.",
+  "pt": "Quadros sem ray tracing a cada entrada no mundo (as AMD travavam ali). Padrão do Pixeladão: 300."
  },
  {
   "en": "Game & Paths",
@@ -2196,8 +2184,8 @@
   "pt": "Tema de cores"
  },
  {
-  "en": "Applies to the VODKA launcher and all in-game overlays (F9 performance HUD, F10 menu, pipeline progress). Default: Ember.",
-  "pt": "Vale para o launcher VODKA e todas as sobreposições no jogo (HUD de desempenho F9, menu F10, progresso de pipelines). Padrão: Ember."
+  "en": "Applies to Pixeladão and its in-game overlays (F9 performance HUD, F10 menu, pipeline progress). Default: Ember.",
+  "pt": "Vale para o Pixeladão e suas sobreposições no jogo (HUD de desempenho F9, menu F10, progresso de pipelines). Padrão: Ember."
  },
  {
   "en": "Fine-tune individual background, surface, text, and accent colors for both launcher and overlays.",
@@ -2600,10 +2588,6 @@
   "pt": "Nenhum save encontrado nessa pasta (procurado em data\\7952987A\\saves)."
  },
  {
-  "en": "Auto-updating to Sherex AMD v",
-  "pt": "Atualizando automaticamente para o Sherex AMD v"
- },
- {
   "en": "Update to v",
   "pt": "Atualizar para v"
  },
@@ -2642,18 +2626,6 @@
  {
   "en": ") · already the newest version.",
   "pt": ") · já é a versão mais nova."
- },
- {
-  "en": "Join Fluxer",
-  "pt": "Entrar no Fluxer"
- },
- {
-  "en": "VODKA community",
-  "pt": "Comunidade VODKA"
- },
- {
-  "en": "Auto-update",
-  "pt": "Atualização automática"
  },
  {
   "en": "See updates on GitHub",
@@ -3356,16 +3328,16 @@
   "pt": "A centralização automática do veículo deve ser auto, off ou on"
  },
  {
-  "en": "Reading sherex-compat.json",
-  "pt": "Lendo sherex-compat.json"
+  "en": "Reading Pixeladão compatibility manifest",
+  "pt": "Lendo o manifesto de compatibilidade do Pixeladão"
  },
  {
-  "en": "Downloading sherex-compat.json",
-  "pt": "Baixando sherex-compat.json"
+  "en": "Downloading Pixeladão compatibility manifest",
+  "pt": "Baixando o manifesto de compatibilidade do Pixeladão"
  },
  {
-  "en": "sherex-compat.json is too large",
-  "pt": "sherex-compat.json é grande demais"
+  "en": "Pixeladão compatibility manifest is too large",
+  "pt": "O manifesto de compatibilidade do Pixeladão é grande demais"
  },
  {
   "en": "Choose a supported resolution",
@@ -3596,8 +3568,8 @@
   "pt": "Sem tag de release no redirecionamento da página da última release"
  },
  {
-  "en": "Release is missing Sherex-AMD-<version>-win64.zip",
-  "pt": "A release não tem o Sherex-AMD-<version>-win64.zip"
+  "en": "Release is missing the expected Pixeladão package ZIP",
+  "pt": "A release não contém o ZIP esperado do Pixeladão"
  },
  {
   "en": "Refusing download from an unknown host",
@@ -3660,16 +3632,16 @@
   "pt": "Lendo item do ZIP"
  },
  {
-  "en": "Downloaded release archive contained no Sherex AMD files",
-  "pt": "O pacote baixado da release não tinha arquivos do Sherex AMD"
+  "en": "Downloaded release archive contained no Pixeladão files",
+  "pt": "O pacote baixado da release não tinha arquivos do Pixeladão"
  },
  {
   "en": "Locating current launcher executable",
   "pt": "Localizando o executável atual do launcher"
  },
  {
-  "en": "Could not determine the Sherex AMD install directory",
-  "pt": "Não foi possível determinar a pasta de instalação do Sherex AMD"
+  "en": "Could not determine the Pixeladão install directory",
+  "pt": "Não foi possível determinar a pasta de instalação do Pixeladão"
  },
  {
   "en": "Reopening downloaded update archive",
@@ -3684,12 +3656,12 @@
   "pt": "Saves de qualquer versão são reescritos no formato que este port lê, então saves antigos também carregam."
  },
  {
-  "en": "You are on Sherex RDNA, the version for older AMD cards (RX 5000, RX 580 and older). It updates only to Sherex RDNA releases.",
-  "pt": "Você está no Sherex RDNA, a versão para placas AMD mais antigas (RX 5000, RX 580 e anteriores). Ele só atualiza para versões do Sherex RDNA."
+  "en": "You are on Pixeladão RDNA, the version for older AMD cards (RX 5000, RX 580 and older). It updates only to Pixeladão RDNA releases.",
+  "pt": "Você está no Pixeladão RDNA, a versão para placas AMD mais antigas (RX 5000, RX 580 e anteriores). Ele só atualiza para versões do Pixeladão RDNA."
  },
  {
-  "en": "Your card is an older AMD one: Sherex RDNA is the version to install for it (in test). Pick it below; it is never installed by itself.",
-  "pt": "Sua placa é uma AMD mais antiga: o Sherex RDNA é a versão certa para ela (em teste). Escolha abaixo; ele nunca é instalado sozinho."
+  "en": "Your card is an older AMD one: Pixeladão RDNA is the version to install for it (in test). Pick it below; it is never installed by itself.",
+  "pt": "Sua placa é uma AMD mais antiga: o Pixeladão RDNA é a versão certa para ela (em teste). Escolha abaixo; ele nunca é instalado sozinho."
  },
  {
   "en": "Any version can be installed, older ones too: checked by SHA-256, your settings, saves and cache stay. Test versions are marked.",

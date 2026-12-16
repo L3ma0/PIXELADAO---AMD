@@ -1,4 +1,4 @@
-//! Sherex AMD: FSR multi-frame generation (3x and 4x). AMD's runtime makes one picture to each
+//! Pixeladão: FSR multi-frame generation (3x and 4x). AMD's runtime makes one picture to each
 //! of the title's, the one halfway between two of them (`crate::fsrfg`); 3x and 4x need pictures
 //! at the thirds and quarters. This pass makes them on the card from the title's own motion
 //! vectors (the ones its FidelityFX upscaler is given, `crate::dlssfg`): each is the picture

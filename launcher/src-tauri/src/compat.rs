@@ -1,6 +1,6 @@
-//! Sherex AMD: the best Sherex release for this PC.
+//! Pixeladão: the best Pixeladão release for this PC.
 //!
-//! `sherex-compat.json` at the root of the Sherex AMD repository says, rule by rule, which
+//! `sherex-compat.json` at the root of the Pixeladão repository says, rule by rule, which
 //! release suits which PC (the card's maker and name, its memory, the PC's memory and
 //! processors) and why. The first rule this PC meets names its release; no rule met, or no
 //! manifest (offline, not published yet), leaves the latest release. The rules change on
@@ -145,8 +145,8 @@ impl Manifest {
 }
 
 fn parse(text: &str) -> Result<Manifest> {
-    let manifest: Manifest = serde_json::from_str(text).context("Reading sherex-compat.json")?;
-    ensure!(manifest.schema == 1, "sherex-compat.json: schema {} is not known", manifest.schema);
+    let manifest: Manifest = serde_json::from_str(text).context("Reading Pixeladão compatibility manifest")?;
+    ensure!(manifest.schema == 1, "Pixeladão compatibility manifest: schema {} is not known", manifest.schema);
     Ok(manifest)
 }
 
@@ -166,12 +166,12 @@ fn fetch() -> Result<String> {
     let client = Client::builder()
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(15))
-        .user_agent(format!("Sherex-AMD-Launcher/{}", crate::updater::CURRENT_VERSION))
+        .user_agent(format!("Pixeladao-Launcher/{}", crate::updater::CURRENT_VERSION))
         .build()?;
-    let response = client.get(MANIFEST_URL).send().context("Downloading sherex-compat.json")?;
-    ensure!(response.status().is_success(), "sherex-compat.json: HTTP {}", response.status());
+    let response = client.get(MANIFEST_URL).send().context("Downloading Pixeladão compatibility manifest")?;
+    ensure!(response.status().is_success(), "Pixeladão compatibility manifest: HTTP {}", response.status());
     let text = response.text()?;
-    ensure!(text.len() <= MAX_MANIFEST, "sherex-compat.json is too large");
+    ensure!(text.len() <= MAX_MANIFEST, "Pixeladão compatibility manifest is too large");
     Ok(text)
 }
 

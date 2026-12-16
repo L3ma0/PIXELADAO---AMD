@@ -134,7 +134,7 @@ impl Figures {
         (self.budget / 16).clamp(RESERVE_LEAST, RESERVE_MOST)
     }
 
-    /// Sherex AMD: the free space `crate::mips` `Store::trim` holds the
+    /// Pixeladão: the free space `crate::mips` `Store::trim` holds the
     /// streamed textures' heaps at: what the use over the target with the
     /// [`Figures::reserve`] asks, at most the textures of a few frames (a
     /// sixty-fourth of the budget, between [`HEAP_FREE_LEAST`] and
@@ -148,7 +148,7 @@ impl Figures {
     }
 }
 
-/// Sherex AMD: the bounds of [`Figures::heap_free_asked`]'s cap.
+/// Pixeladão: the bounds of [`Figures::heap_free_asked`]'s cap.
 const HEAP_FREE_LEAST: u64 = 64 << 20;
 const HEAP_FREE_MOST: u64 = 256 << 20;
 
@@ -211,7 +211,7 @@ pub(crate) fn fresh_figures() -> Option<Figures> {
     })
 }
 
-/// Sherex AMD 1.17: the budget the layer goes by: the system's, or the launch's where lower, and
+/// Pixeladão 1.17: the budget the layer goes by: the system's, or the launch's where lower, and
 /// with a launch's budget never closer than `headroom` to the system's. The system's budget falls
 /// as other programs take the card (13/12 benchmark, 9 h without a restart, `dwm` at 1.2 GB:
 /// 7,379 at the start, ~6,700 in the mission), and the launch's 6,500 then sat 200 MB from it: a
@@ -224,7 +224,7 @@ fn budget_of(asked: u64, system: u64, headroom: u64) -> u64 {
     system.min(asked.min(system.saturating_sub(headroom).max(asked / 4 * 3)))
 }
 
-/// Sherex AMD 1.17: `LARP_CARD_HEADROOM_MB` (512 unless set; 0 turns it off).
+/// Pixeladão 1.17: `LARP_CARD_HEADROOM_MB` (512 unless set; 0 turns it off).
 fn headroom() -> u64 {
     static MB: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
     *MB.get_or_init(|| {
@@ -251,7 +251,7 @@ static TEXTURE_DROP: AtomicU64 = AtomicU64::new(0);
 static TEXTURE_DROP_PLACED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// The player's texture detail: `levels` below the title's choice.
-/// Sherex AMD 1.17: the card's use and the system's budget for it now, in bytes (`larp-hle`'s
+/// Pixeladão 1.17: the card's use and the system's budget for it now, in bytes (`larp-hle`'s
 /// detail governor).
 pub fn card_use() -> Option<(u64, u64)> {
     figures().map(|f| (f.used, f.system))
@@ -268,7 +268,7 @@ pub fn ask_texture_drop(levels: u32) {
 /// coarsest stays.
 const MOST_TEXTURE_DROP: u32 = 2;
 
-/// Sherex AMD: the most levels the automatic drop takes while the card's use is
+/// Pixeladão: the most levels the automatic drop takes while the card's use is
 /// past the budget itself ([`pressure_step`]): the system then moves memory to
 /// the PC's and the frames crawl (RX 6600: 5-10 fps), so every streamed texture
 /// goes to the coarsest band until there is room again.
@@ -283,22 +283,22 @@ pub fn texture_drop() -> u32 {
     player.max(auto)
 }
 
-/// Sherex AMD: the levels the layer itself takes off the streamed textures
+/// Pixeladão: the levels the layer itself takes off the streamed textures
 /// while the card's memory is short ([`pressure_second`]), 0 to
 /// [`MOST_AUTO_DROP`].
 static AUTO_DROP: AtomicU64 = AtomicU64::new(0);
 
-/// Sherex AMD: seconds over the target before a level is taken off.
+/// Pixeladão: seconds over the target before a level is taken off.
 const PRESSURE_OVER_SECS: u32 = 5;
-/// Sherex AMD: seconds well under the target before a level is given back.
+/// Pixeladão: seconds well under the target before a level is given back.
 const PRESSURE_UNDER_SECS: u32 = 120;
-/// Sherex AMD: seconds after a step before the next one (the title sheds
+/// Pixeladão: seconds after a step before the next one (the title sheds
 /// and streams its levels through its own jobs).
 const PRESSURE_COOLDOWN_SECS: u32 = 30;
-/// Sherex AMD: the least room under the target that counts as well under it.
+/// Pixeladão: the least room under the target that counts as well under it.
 const PRESSURE_ROOM_LEAST: u64 = 768 << 20;
 
-/// Sherex AMD: the seconds counted by [`pressure_second`].
+/// Pixeladão: the seconds counted by [`pressure_second`].
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 struct Pressure {
     over: u32,
@@ -308,7 +308,7 @@ struct Pressure {
 
 static PRESSURE: Mutex<Pressure> = Mutex::new(Pressure { over: 0, under: 0, cooldown: 0 });
 
-/// Sherex AMD: one second of [`pressure_second`]'s count: the new automatic
+/// Pixeladão: one second of [`pressure_second`]'s count: the new automatic
 /// drop where it steps, with the counts updated in place.
 ///
 /// A level comes off when the use stays over the target for
@@ -317,7 +317,7 @@ static PRESSURE: Mutex<Pressure> = Mutex::new(Pressure { over: 0, under: 0, cool
 /// budget (at least [`PRESSURE_ROOM_LEAST`]) for [`PRESSURE_UNDER_SECS`].
 /// After either step nothing moves for [`PRESSURE_COOLDOWN_SECS`].
 ///
-/// Sherex AMD: on a card with room (`large`, a budget of [`SHARE_UNDER`] or
+/// Pixeladão: on a card with room (`large`, a budget of [`SHARE_UNDER`] or
 /// more) only the use past the budget itself counts, where the system moves
 /// memory to the PC's and the frames stutter, and [`MOST_LARGE_DROP`] levels
 /// at most come off: the quality holds whenever the memory does.
@@ -339,7 +339,7 @@ fn pressure_step(p: &mut Pressure, f: Figures, auto: u32, player: u32, large: bo
         p.cooldown -= 1;
         return None;
     }
-    // Sherex AMD: steps from the level in effect (the player's where it drops
+    // Pixeladão: steps from the level in effect (the player's where it drops
     // more), so a player already at two levels gets the third at once instead of
     // after levels that change nothing; past the budget itself one more level
     // ([`MOST_AUTO_DROP`]). Back down only to the player's.
@@ -362,11 +362,11 @@ fn pressure_step(p: &mut Pressure, f: Figures, auto: u32, player: u32, large: bo
     Some(next)
 }
 
-/// Sherex AMD: the most levels the automatic drop takes on a card with room
+/// Pixeladão: the most levels the automatic drop takes on a card with room
 /// ([`pressure_step`]'s `large`).
 const MOST_LARGE_DROP: u32 = 1;
 
-/// Sherex AMD: `LARP_AUTO_TEXTURES=0` turns the automatic drop off.
+/// Pixeladão: `LARP_AUTO_TEXTURES=0` turns the automatic drop off.
 fn auto_textures_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| {
@@ -375,7 +375,7 @@ fn auto_textures_enabled() -> bool {
     })
 }
 
-/// Sherex AMD: once a second (`crate::hostmem` `second`). On a card whose
+/// Pixeladão: once a second (`crate::hostmem` `second`). On a card whose
 /// budget is under [`SHARE_UNDER`] (8 GB cards), takes streamed textures a
 /// level coarser while the card's memory stays over the target and gives the
 /// level back once there is room again ([`pressure_step`]); on a larger card,
@@ -384,7 +384,7 @@ fn auto_textures_enabled() -> bool {
 /// its own choice, so the card's memory and the PC's both shrink; nothing is
 /// moved to the PC's memory. The player's choice holds where it drops more.
 pub(crate) fn pressure_second() {
-    // Sherex AMD (VIctory 8 GB): the reservation of the card's memory (`LARP_VRAM_RESERVE_PCT`,
+    // Pixeladão (VIctory 8 GB): the reservation of the card's memory (`LARP_VRAM_RESERVE_PCT`,
     // nothing unless it is set).
     if let (Some(f), Some(h)) = (figures(), crate::host::host()) {
         h.reserve_video_memory(f.budget);
@@ -399,7 +399,7 @@ pub(crate) fn pressure_second() {
     let mut p = PRESSURE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let player = (TEXTURE_DROP.load(Relaxed) as u32).min(MOST_TEXTURE_DROP);
     let Some(next) = pressure_step(&mut p, f, auto, player, large) else { return };
-    // Sherex AMD (VIctory 8 GB): no level back while the system is moving the game's memory to the
+    // Pixeladão (VIctory 8 GB): no level back while the system is moving the game's memory to the
     // PC's (`LARP_SHARED_GUARD`, [`shared_rising`]): the textures given back would push more out.
     if next < auto && shared_held {
         tracing::info!(
@@ -424,7 +424,7 @@ pub(crate) fn pressure_second() {
     );
 }
 
-/// Sherex AMD (VIctory 8 GB): the seconds [`shared_rising`] looks back over.
+/// Pixeladão (VIctory 8 GB): the seconds [`shared_rising`] looks back over.
 const SHARED_WINDOW: usize = 120;
 /// What the PC's shared memory in use must grow by over [`SHARED_WINDOW`] for [`shared_rising`].
 const SHARED_RISE: u64 = 192 << 20;
@@ -440,7 +440,7 @@ struct SharedWatch {
 static SHARED_WATCH: Mutex<SharedWatch> =
     Mutex::new(SharedWatch { samples: std::collections::VecDeque::new(), tick: 0, hold_until: 0 });
 
-/// Sherex AMD (VIctory 8 GB): `LARP_SHARED_GUARD=1` (off unless set), once a second: whether this
+/// Pixeladão (VIctory 8 GB): `LARP_SHARED_GUARD=1` (off unless set), once a second: whether this
 /// process' use of the PC's memory shared with the card grew by [`SHARED_RISE`] or more over the
 /// last [`SHARED_WINDOW`] seconds, or did within the last [`SHARED_HOLD`]: the system moving the
 /// game's memory off the card (RX 6600: 1.47 -> 2.59 GB in 20 minutes, the frames waiting 3.5 -> 22
@@ -559,11 +559,11 @@ pub(crate) struct Sample {
     pub(crate) pool_milli: u64,
     /// The card's use is past the layer's target.
     pub(crate) card_over: bool,
-    /// Sherex AMD (VIctory 8 GB): the card's use at the system's own budget (less
+    /// Pixeladão (VIctory 8 GB): the card's use at the system's own budget (less
     /// [`PAST_MARGIN`]), where the system starts moving the game's memory to the
     /// PC's and the frames crawl and stay so (RX 6600, 12/12 tests 22 and 23).
     pub(crate) card_past: bool,
-    /// Sherex AMD (VIctory 8 GB): the card's use within [`NEAR_ROOM`] of the
+    /// Pixeladão (VIctory 8 GB): the card's use within [`NEAR_ROOM`] of the
     /// system's budget: a level raised for [`Sample::card_past`] holds.
     pub(crate) card_near: bool,
 }
@@ -572,11 +572,11 @@ pub(crate) const MOST_PRESSURE: u32 = 4;
 /// The most the card past its target raises the pressure to (far and middle
 /// bands thinned, the nearest whole).
 const CARD_OVER_MOST: u32 = 2;
-/// Sherex AMD (VIctory 8 GB): frames in a row with the card at the system's
+/// Pixeladão (VIctory 8 GB): frames in a row with the card at the system's
 /// budget before the next level past [`CARD_OVER_MOST`] (the title sheds the
 /// levels taken only as it looks at its textures again, which takes seconds).
 const PAST_RAISE_FRAMES: u32 = 60;
-/// Sherex AMD (VIctory 8 GB): [`Sample::card_past`] counts this far under the
+/// Pixeladão (VIctory 8 GB): [`Sample::card_past`] counts this far under the
 /// system's budget, and [`Sample::card_near`] this far.
 const PAST_MARGIN: u64 = 32 << 20;
 const NEAR_ROOM: u64 = 128 << 20;
@@ -603,7 +603,7 @@ impl StreamPressure {
         // the title's targets and geometry), and thinning the near ones for
         // it would leave them blurred for good. Refusals raise to the top.
         let card_pressed = s.card_over && self.level < CARD_OVER_MOST;
-        // Sherex AMD (VIctory 8 GB): at the system's own budget the far textures
+        // Pixeladão (VIctory 8 GB): at the system's own budget the far textures
         // go first up to the most, more slowly: thinner textures for a while
         // rather than the game's memory moved to the PC's for good.
         let past_pressed = s.card_past && self.level < MOST_PRESSURE;
@@ -622,7 +622,7 @@ impl StreamPressure {
             }
             return None;
         }
-        // Sherex AMD (VIctory 8 GB): the use swinging around the system's budget
+        // Pixeladão (VIctory 8 GB): the use swinging around the system's budget
         // (past one frame, near the next) keeps counting toward the next level
         // (test 26: 39 s between levels 3 and 4 while the card was past it).
         if !(s.card_near && self.level >= CARD_OVER_MOST && self.level < MOST_PRESSURE) {
@@ -650,7 +650,7 @@ impl StreamPressure {
     }
 }
 
-/// Sherex AMD 1.17: the title's streaming budget shrunk while the far textures are at their
+/// Pixeladão 1.17: the title's streaming budget shrunk while the far textures are at their
 /// thinnest and the card is still past the system's budget: thousandths of the launch's
 /// category target, and frames in a row pressed (past) and calm (under the target).
 static SHRINK: Mutex<(u64, u32, u32)> = Mutex::new((1000, 0, 0));
@@ -660,11 +660,11 @@ const SHRINK_FRAMES: u32 = 90;
 const GROW_FRAMES: u32 = 1800;
 const SHRINK_STEP: u64 = 100;
 const SHRINK_LEAST: u64 = 700;
-/// Sherex AMD 1.17: the least in a cutscene with the card near its limit, reached at once
+/// Pixeladão 1.17: the least in a cutscene with the card near its limit, reached at once
 /// (`crate::pager` "Segurar a VRAM": the 13/12 test 41 held the pool in cutscenes and the title
 /// cut them short; room is made by thinning the city's far textures instead).
 const SCENE_LEAST: u64 = 350;
-/// Sherex AMD 1.17: the least out of the cutscenes with "Segurar a VRAM" on (`crate::pager`
+/// Pixeladão 1.17: the least out of the cutscenes with "Segurar a VRAM" on (`crate::pager`
 /// `limit_scene`'s switch): the 13/12 test 42 held 70% and the card stayed at its limit (6,987 of
 /// 6,955 MB at the end), so what Windows had moved to the PC's memory never came back (it does
 /// only with room under the budget). Down to half there; back up only after a calm under the
@@ -675,7 +675,7 @@ const HELD_LEAST: u64 = 500;
 /// once: ~600 MB past the system's budget in the 13/12 benchmark).
 const SCENE_ROOM: u64 = 1024 << 20;
 
-/// Sherex AMD 1.17: `LARP_STREAM_SHRINK=0` turns [`shrink_step`] off.
+/// Pixeladão 1.17: `LARP_STREAM_SHRINK=0` turns [`shrink_step`] off.
 fn shrink_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| {
@@ -683,7 +683,7 @@ fn shrink_enabled() -> bool {
     })
 }
 
-/// Sherex AMD 1.17: the streaming budget's next value in thousandths (`now`) after one frame at
+/// Pixeladão 1.17: the streaming budget's next value in thousandths (`now`) after one frame at
 /// pressure `level`: down a step after [`SHRINK_FRAMES`] frames at the most pressure with the card
 /// past the system's budget, back up a step after [`GROW_FRAMES`] frames with the card under its
 /// target and not near the system's budget. The new value when it changes.
@@ -698,7 +698,7 @@ fn shrink_next(
     least: u64,
 ) -> Option<u64> {
     let (milli, hot, calm) = state;
-    // Sherex AMD 1.17: in a cutscene, at once to the scene's least with the card near its limit,
+    // Pixeladão 1.17: in a cutscene, at once to the scene's least with the card near its limit,
     // and nothing back up until it ends; then back to the game's least at once.
     if scene {
         *hot = 0;
@@ -763,7 +763,7 @@ fn shrink_step(level: u32, card_over: bool, card_past: bool, card_near: bool) {
     }
 }
 
-/// Sherex AMD (VIctory 8 GB): `LARP_PRESSURE_PAST_BUDGET=0` turns off the
+/// Pixeladão (VIctory 8 GB): `LARP_PRESSURE_PAST_BUDGET=0` turns off the
 /// pressure at the system's own budget ([`Sample::card_past`]).
 fn past_budget_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -779,7 +779,7 @@ fn past_budget_enabled() -> bool {
     })
 }
 
-/// Sherex AMD (VIctory 8 GB): the card's use at the system's own budget, less
+/// Pixeladão (VIctory 8 GB): the card's use at the system's own budget, less
 /// [`PAST_MARGIN`] ([`Sample::card_past`]; also `crate::mips` compaction).
 pub(crate) fn card_past() -> bool {
     past_budget_enabled() && figures().is_some_and(|f| f.system > 0 && f.used.saturating_add(PAST_MARGIN) > f.system)
@@ -1006,12 +1006,12 @@ pub(crate) fn set_amd(on: bool) {
     AMD.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// Sherex AMD: whether the host device is AMD's under Windows ([`set_amd`]).
+/// Pixeladão: whether the host device is AMD's under Windows ([`set_amd`]).
 pub(crate) fn amd() -> bool {
     AMD.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// Sherex AMD (from jaxe AMD / clancy-larp): whether the small buffer-object
+/// Pixeladão (from jaxe AMD / clancy-larp): whether the small buffer-object
 /// copies are packed into heaps they share (`crate::copyheaps`): on an AMD
 /// card, where a committed buffer of 64 KiB takes 256 KiB. Packing saves
 /// memory and nothing else. `LARP_PACK_COPIES=1` or `0` says it for the run.
@@ -1401,7 +1401,7 @@ mod tests {
 
     #[test]
     fn the_card_at_the_systems_budget_thins_past_the_cards_most_slowly_and_holds_near_it() {
-        // Sherex AMD (VIctory 8 GB).
+        // Pixeladão (VIctory 8 GB).
         const OVER: Sample = Sample { refused: 0, pool_milli: 500, card_over: true, card_past: false, card_near: false };
         const PAST: Sample = Sample { refused: 0, pool_milli: 500, card_over: true, card_past: true, card_near: true };
         const NEAR: Sample = Sample { refused: 0, pool_milli: 500, card_over: true, card_past: false, card_near: true };

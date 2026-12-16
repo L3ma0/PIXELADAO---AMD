@@ -1,6 +1,6 @@
-# Sherex AMD - launcher. Acha o jogo sozinho, confere os arquivos e abre o motor (vodka.exe).
+# Pixeladão - launcher. Acha o jogo sozinho, confere os arquivos e abre o motor (vodka.exe).
 # Funciona no pacote do release (motor\vodka.exe) e no repositorio compilado (target\release\vodka.exe).
-# Abra pelo JOGAR-Sherex-AMD.cmd. Opcoes:
+# Abra pelo . Opcoes:
 #   -Jogo "C:\...\Game.exe"   usa esse executavel (ou a pasta dele) e guarda a escolha
 #   -Escolher                 abre a janela para escolher o executavel de novo
 #   -SoProcurar               so procura o jogo e confere os arquivos, sem abrir nada
@@ -16,7 +16,7 @@ New-Item -ItemType Directory -Force (Join-Path $base 'logs') | Out-Null
 function Escreve([string]$texto, [string]$cor = 'Gray') { Write-Host " $texto" -ForegroundColor $cor }
 
 Write-Host ''
-Escreve "Sherex AMD $versao - motor da VODKA 0.4.14 + tradutor de shaders do larp AMD, para placas AMD" 'Cyan'
+Escreve "Pixeladão $versao - motor da VODKA 0.4.14 + tradutor de shaders do larp AMD, para placas AMD" 'Cyan'
 Write-Host ''
 
 # --- onde esta o motor ------------------------------------------------------------------------------------
@@ -153,7 +153,7 @@ if ($falta.Count -gt 0) {
 Escreve 'Arquivos do motor: ok' 'Green'
 
 $placa = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'Radeon|AMD' })
-if ($placa.Count -eq 0) { Escreve 'Atencao: nao achei placa AMD. O Sherex AMD e feito para AMD (na NVIDIA use a VODKA original).' 'Yellow' }
+if ($placa.Count -eq 0) { Escreve 'Atencao: nao achei placa AMD. O Pixeladão e feito para AMD (na NVIDIA use a VODKA original).' 'Yellow' }
 $horas = [int]((Get-Date) - (Get-CimInstance Win32_OperatingSystem).LastBootUpTime).TotalHours
 if ($horas -ge 12) { Escreve "Atencao: o PC esta ligado ha $horas horas. Reiniciar antes de jogar ajuda (use Reiniciar, nao Desligar)." 'Yellow' }
 $abertos = @(Get-Process msedge, chrome, firefox, opera, brave, Discord -ErrorAction SilentlyContinue | Select-Object -ExpandProperty ProcessName -Unique)

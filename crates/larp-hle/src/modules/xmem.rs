@@ -290,11 +290,11 @@ fn hooks() -> [usize; 2] {
     unsafe { (at as *const [usize; 2]).read() }
 }
 
-/// Sherex AMD: waits before each new try of a commit Windows refused for want of memory, about
+/// Pixeladão: waits before each new try of a commit Windows refused for want of memory, about
 /// 7 s in all (the title's watchdog allows 30 s).
 const COMMIT_RETRY_MS: [u64; 10] = [100, 200, 300, 500, 700, 1000, 1000, 1000, 1000, 1000];
 
-/// Sherex AMD: a commit Windows refused for want of memory (out of memory, its commit limit),
+/// Pixeladão: a commit Windows refused for want of memory (out of memory, its commit limit),
 /// tried again after the waits above. A system-managed pagefile grows only after a commit was
 /// refused, so a moment later the same commit goes through: the title asserted at once at its
 /// start (0x80000003 at +0x19f4f58, r11 = 0xC0000017 STATUS_NO_MEMORY) on 16 GB PCs, and a start
@@ -769,7 +769,7 @@ pub extern "system" fn XMemAllocatePhysicalPages(
         }
     };
     let pool = n == ALIAS_POOL_PAGES.load(std::sync::atomic::Ordering::Relaxed);
-    // Sherex AMD: a section committed whole is charged to the commit limit at once, untouched
+    // Pixeladão: a section committed whole is charged to the commit limit at once, untouched
     // or not. On a 16 GB PC with a small (or still growing) pagefile, the 6.1 GiB the title
     // asks for went through and left too little for its own heap a moment later: the start
     // then failed in the title's device setup with STATUS_NO_MEMORY (the "Game Assertion
@@ -814,7 +814,7 @@ pub extern "system" fn XMemAllocatePhysicalPages(
     1
 }
 
-/// Sherex AMD: whether a section of `size` bytes may be committed whole: the commit limit
+/// Pixeladão: whether a section of `size` bytes may be committed whole: the commit limit
 /// keeps at least [`COMMIT_ROOM`] free after it (`LARP_COMMIT_WHOLE=1` always, `0` never).
 fn commit_whole(size: usize) -> bool {
     match std::env::var("LARP_COMMIT_WHOLE").ok().as_deref().map(str::trim) {
@@ -1371,7 +1371,7 @@ fn commit(base: usize, len: usize, slice: &Slice) -> bool {
     // SAFETY: `[base, base + len)` is a view of a reserved section.
     let call = || unsafe { VirtualAlloc(base as *const c_void, len, MEM_COMMIT, PAGE_READWRITE) };
     let mut at = call();
-    // Sherex AMD: a pagefile that is still growing refuses for a moment; try again.
+    // Pixeladão: a pagefile that is still growing refuses for a moment; try again.
     if at.is_null() {
         at = retry_commit("physical pages", len, call);
     }

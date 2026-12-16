@@ -296,7 +296,7 @@ unsafe extern "C" fn look_returned(_rax: u64, slot: *mut u64) {
     drop(tick);
     if changed {
         tracing::info!(locked, "mouse aiming: LookInputBlock camera-look lock state changed");
-        // Sherex AMD 1.17: a scene's start takes the detail governor's scene steps at once.
+        // Pixeladão 1.17: a scene's start takes the detail governor's scene steps at once.
         crate::settings::governor_scene(locked);
     }
     if block_locked {

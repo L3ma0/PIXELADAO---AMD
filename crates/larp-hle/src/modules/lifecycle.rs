@@ -30,7 +30,7 @@ fn routines() -> MutexGuard<'static, Vec<(usize, Routine, usize)>> {
 
 /// How long the console lets suspend routines run before it ends the title.
 ///
-/// Sherex AMD 2.0.29 (Moon): a second is the console's figure for routines that only hand state
+/// Pixeladão 2.0.29 (Moon): a second is the console's figure for routines that only hand state
 /// over. On a PC the routines run on the title's own threads, inside frames that wait for the
 /// card (95-100 ms each on an RX 6600 before a close), so a save routine had under ten frames to
 /// finish: the player's log of 13/12 21:03 has "suspending (window closed)" and, one second

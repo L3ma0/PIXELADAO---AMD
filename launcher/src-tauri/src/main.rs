@@ -49,7 +49,7 @@ fn reply<T>(result: Result<T>) -> Reply<T> {
 #[serde(rename_all = "camelCase")]
 struct Bootstrap {
     app_version: String,
-    /// Sherex AMD: "amd" (Sherex AMD) or "rdna" (Sherex RDNA).
+    /// Pixeladão: "amd" (Pixeladão) or "rdna" (Pixeladão RDNA).
     app_edition: String,
     config: Config,
     config_path: PathBuf,
@@ -75,19 +75,19 @@ fn bootstrap(state: State<'_, Launcher>) -> Bootstrap {
     }
 }
 
-/// Sherex AMD: the graphics presets and the one for this PC (`presets`).
+/// Pixeladão: the graphics presets and the one for this PC (`presets`).
 #[tauri::command]
 fn graphics_presets() -> presets::Presets {
     presets::list()
 }
 
-/// Sherex AMD: whether the launcher's shortcut is on the desktop.
+/// Pixeladão: whether the launcher's shortcut is on the desktop.
 #[tauri::command]
 async fn desktop_shortcut() -> bool {
     async_runtime::spawn_blocking(shortcut::exists).await.unwrap_or(false)
 }
 
-/// Sherex AMD: puts the launcher's shortcut on the desktop or takes it away (kept as chosen).
+/// Pixeladão: puts the launcher's shortcut on the desktop or takes it away (kept as chosen).
 #[tauri::command]
 async fn set_desktop_shortcut(state: State<'_, Launcher>, on: bool) -> Reply<bool> {
     let base = state.base.clone();
@@ -124,27 +124,27 @@ fn save_settings(state: State<'_, Launcher>, data_dir: PathBuf, changes: Values)
     reply(config::data_dir(&data_dir).and_then(|dir| settings::save(&dir, &changes)))
 }
 
-/// Sherex AMD 1.17: the Lafy Music radio's settings beside vodka.exe (`lafy`).
+/// Pixeladão 1.17: the Lafy Music radio's settings beside vodka.exe (`lafy`).
 #[tauri::command]
 fn lafy_load(larp_exe: PathBuf) -> Reply<lafy::LafySettings> {
     reply(process::runtime_dir(&larp_exe).and_then(|root| lafy::load(&root)))
 }
 
-/// Sherex AMD 1.17: the paging file check alone, for a notice at the launcher's start on a PC with
+/// Pixeladão 1.17: the paging file check alone, for a notice at the launcher's start on a PC with
 /// little RAM (`pcsetup::pagefile_check`).
 #[tauri::command]
 async fn pagefile_check() -> pcsetup::Check {
     tauri::async_runtime::spawn_blocking(pcsetup::pagefile_check).await.unwrap_or_else(|_| pcsetup::Check::unknown_pagefile())
 }
 
-/// Sherex AMD 1.17: the package files an update by an older launcher left out (`kerosene\`,
+/// Pixeladão 1.17: the package files an update by an older launcher left out (`kerosene\`,
 /// `lafy\`); the page offers to install this version again to bring them.
 #[tauri::command]
 fn package_missing() -> Vec<String> {
     updater::missing_package_files()
 }
 
-/// Sherex AMD 1.17: writes the Lafy Music radio's settings; what is there afterwards.
+/// Pixeladão 1.17: writes the Lafy Music radio's settings; what is there afterwards.
 #[tauri::command]
 fn lafy_save(state: State<'_, Launcher>, larp_exe: PathBuf, settings: lafy::LafySettings) -> Reply<lafy::LafySettings> {
     let _lock = state.settings_io.lock().unwrap();
@@ -174,14 +174,14 @@ fn save_bindings(
     reply(bindings::save(&target, bindings))
 }
 
-/// Sherex AMD 2.1.28: the key lines of TrueKeys' `truekeys.ini` in the game folder.
+/// Pixeladão 2.1.28: the key lines of TrueKeys' `truekeys.ini` in the game folder.
 #[tauri::command]
 fn truekeys_keys(state: State<'_, Launcher>, game_dir: PathBuf) -> Reply<Vec<truekeys::KeyLine>> {
     let _lock = state.settings_io.lock().unwrap();
     reply(truekeys::load_keys(&game_dir))
 }
 
-/// Sherex AMD 2.1.28: one key of `truekeys.ini` changed (`truekeys::set_key`).
+/// Pixeladão 2.1.28: one key of `truekeys.ini` changed (`truekeys::set_key`).
 #[tauri::command]
 fn truekeys_set_key(
     state: State<'_, Launcher>,
@@ -194,14 +194,14 @@ fn truekeys_set_key(
     reply(truekeys::set_key(&game_dir, line, &old, &new))
 }
 
-/// Sherex AMD 2.1.28: TrueKeys' default keys back (`truekeys::reset_keys`).
+/// Pixeladão 2.1.28: TrueKeys' default keys back (`truekeys::reset_keys`).
 #[tauri::command]
 fn truekeys_reset(state: State<'_, Launcher>, game_dir: PathBuf, larp_exe: PathBuf) -> Reply<Vec<truekeys::KeyLine>> {
     let _lock = state.settings_io.lock().unwrap();
     reply(process::runtime_dir(&larp_exe).and_then(|root| truekeys::reset_keys(&game_dir, &root)))
 }
 
-/// Sherex AMD 2.1.28: `truekeys.ini` opened in Notepad.
+/// Pixeladão 2.1.28: `truekeys.ini` opened in Notepad.
 #[tauri::command]
 fn truekeys_open(game_dir: PathBuf) -> Reply<()> {
     reply((|| {
@@ -244,14 +244,14 @@ fn start_process(
     reply(state.runner.start(app, &state.base, config, kind, changes, lang.as_deref()))
 }
 
-/// Sherex AMD 2.0: whether the cache has to be cleaned (an update confirmed, or a config of a
+/// Pixeladão 2.0: whether the cache has to be cleaned (an update confirmed, or a config of a
 /// launcher before 2.0) ([`cleanup::cache_check`]).
 #[tauri::command]
 fn cache_check(state: State<'_, Launcher>, config: Config) -> cleanup::CacheCheck {
     cleanup::cache_check(&config, &state.base)
 }
 
-/// Sherex AMD 2.0: the shader and pipeline caches removed ([`cleanup::clean_cache`]).
+/// Pixeladão 2.0: the shader and pipeline caches removed ([`cleanup::clean_cache`]).
 #[tauri::command]
 async fn clean_cache(state: State<'_, Launcher>, config: Config) -> Reply<cleanup::Report> {
     if state.runner.busy() {
@@ -263,13 +263,13 @@ async fn clean_cache(state: State<'_, Launcher>, config: Config) -> Reply<cleanu
         .map_err(|e| e.to_string())?
 }
 
-/// Sherex AMD 2.0: an update confirmed with the cache's clean: the next start does it.
+/// Pixeladão 2.0: an update confirmed with the cache's clean: the next start does it.
 #[tauri::command]
 fn mark_clean_after_update(state: State<'_, Launcher>) -> Reply<()> {
     reply(cleanup::mark_clean(&state.base))
 }
 
-/// Sherex AMD: "Limpeza total" (`cleanup`).
+/// Pixeladão: "Limpeza total" (`cleanup`).
 #[tauri::command]
 async fn clean_all(state: State<'_, Launcher>, config: Config, keep_saves: bool) -> Reply<cleanup::Report> {
     if state.runner.busy() {
@@ -355,7 +355,7 @@ async fn import_runtime(
     .map_err(|error| error.to_string())?
 }
 
-/// Sherex AMD: whether Play may skip preparing the shaders (they were prepared to the end for
+/// Pixeladão: whether Play may skip preparing the shaders (they were prepared to the end for
 /// this install, game and driver).
 #[tauri::command]
 async fn shaders_prepared(config: Config) -> Reply<bool> {
@@ -372,7 +372,7 @@ async fn check_update(state: State<'_, Launcher>, test: Option<bool>) -> Reply<u
         .map_err(|error| error.to_string())?
 }
 
-/// Sherex AMD: every release with a package (older and test ones, both editions), for the
+/// Pixeladão: every release with a package (older and test ones, both editions), for the
 /// version list.
 #[tauri::command]
 async fn list_releases() -> Reply<Vec<updater::ReleaseEntry>> {
@@ -409,11 +409,10 @@ async fn install_update(
 
 /// Community links the launcher may open. Only these fixed URLs are accepted.
 const COMMUNITY_LINKS: &[(&str, &str)] = &[
-    ("fluxer", "https://fluxer.gg/KWtkSeP9"),
     ("larpcity-releases", "https://github.com/larpcity/larp/releases"),
     ("nvidia-driver", "https://www.nvidia.com/en-us/geforce/drivers/"),
-    // Sherex AMD: where the Sherex AMD updates are published (the updater downloads from here).
-    ("sherex-releases", "https://github.com/lyrio4148-code/Sherex-AMD/releases"),
+    // Pixeladão: where the Pixeladão updates are published (the updater downloads from here).
+    ("pixeladao-releases", "https://github.com/lyrio4148-code/Sherex-AMD/releases"),
 ];
 
 /// The folder `vodka.exe` runs from (its runtimes, the MFG ini), or the
@@ -534,13 +533,13 @@ fn open_logs(state: State<'_, Launcher>) -> Reply<()> {
     })())
 }
 
-/// Sherex AMD: the latest crash report, and whether the last session ended in it (`crashreport`).
+/// Pixeladão: the latest crash report, and whether the last session ended in it (`crashreport`).
 #[tauri::command]
 fn last_crash(state: State<'_, Launcher>) -> Option<crashreport::Last> {
     crashreport::last(&state.base)
 }
 
-/// Sherex AMD: the latest crash report's zip, picked out in Explorer (the folder when there is none).
+/// Pixeladão: the latest crash report's zip, picked out in Explorer (the folder when there is none).
 #[tauri::command]
 fn open_crash_report(state: State<'_, Launcher>) -> Reply<()> {
     reply((|| {
@@ -579,11 +578,11 @@ fn select_in_explorer(command: &mut std::process::Command, file: &Path) {
 #[used]
 static BUILD_ID: &str = concat!("VODKA-BUILD-ID:", env!("VODKA_BUILD_ID"), ";");
 
-/// Sherex AMD 1.17: the argument the updater gives the launcher it restarts, which then waits
+/// Pixeladão 1.17: the argument the updater gives the launcher it restarts, which then waits
 /// for the old one to close instead of giving way to it.
 pub const AFTER_UPDATE: &str = "--after-update";
 
-/// Sherex AMD 1.17: one launcher at a time. Two windows each kept their own copy of the settings
+/// Pixeladão 1.17: one launcher at a time. Two windows each kept their own copy of the settings
 /// and saved all of it at every change, so the one changed last undid the other's ("the settings
 /// don't stay"). A second launcher waits a moment (an old one may be closing after an update),
 /// then brings the open one forward and closes. The lock lives as long as the process.
@@ -594,7 +593,7 @@ fn another_launcher_open() -> bool {
     use windows::core::w;
     let after_update = std::env::args().any(|a| a == AFTER_UPDATE);
     unsafe {
-        let Ok(lock) = CreateMutexW(None, true, w!("Local\\SherexAMDLauncher")) else {
+        let Ok(lock) = CreateMutexW(None, true, w!("Local\\PixeladaoLauncher")) else {
             return false;
         };
         if GetLastError() != ERROR_ALREADY_EXISTS {
@@ -615,7 +614,7 @@ fn another_launcher_open() -> bool {
     false
 }
 
-/// Sherex AMD 1.17: the open launcher's window (its title starts with the product's name) to the front.
+/// Pixeladão 1.17: the open launcher's window (its title starts with the product's name) to the front.
 #[cfg(windows)]
 fn bring_launcher_forward() {
     use windows::Win32::Foundation::{HWND, LPARAM};
@@ -632,7 +631,7 @@ fn bring_launcher_forward() {
             GetWindowThreadProcessId(hwnd, Some(&mut pid));
             if IsWindowVisible(hwnd).as_bool()
                 && pid != std::process::id()
-                && (title.starts_with("Sherex AMD") || title.starts_with("Sherex RDNA"))
+                && title.starts_with("Pixeladão")
             {
                 let _ = ShowWindow(hwnd, SW_RESTORE);
                 let _ = SetForegroundWindow(hwnd);
@@ -654,17 +653,6 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
-            updater::cleanup_old_launcher();
-            // Sherex AMD: a release extracted over an older one by hand leaves no old files behind.
-            updater::prune_stale_files();
-            // Sherex AMD: Sherex RDNA says its own name in the window's title.
-            if updater::rdna_edition() {
-                for window in app.webview_windows().values() {
-                    if let Ok(title) = window.title() {
-                        let _ = window.set_title(&title.replace("Sherex AMD", "Sherex RDNA"));
-                    }
-                }
-            }
             let user_data = Path::new("F:/UserData");
             let portable = std::env::current_exe()
                 .ok()
@@ -673,11 +661,11 @@ fn main() {
             let base = if let Some(dir) = portable {
                 dir
             } else if user_data.is_dir() {
-                user_data.join("larp-launcher")
+                user_data.join("pixeladao")
             } else {
                 app.path().app_config_dir()?
             };
-            // Sherex AMD: the launcher on the desktop the first time it opens (`shortcut`), off the
+            // Pixeladão: the launcher on the desktop the first time it opens (`shortcut`), off the
             // window's way.
             {
                 let base = base.clone();

@@ -1,4 +1,4 @@
-//! Sherex AMD: graphics presets (Máximo / Ultra / Alto / Médio / Baixo) of the title's F10 settings,
+//! Pixeladão: graphics presets (Máximo / Ultra / Alto / Médio / Baixo) of the title's F10 settings,
 //! and the one each PC gets by its card ([`recommended`]): by its memory and, since 1.17, by the card
 //! itself (a 16 GB RX 7600 XT is no RX 7900; the top cards get the sharper Máximo).
 //!
@@ -37,7 +37,7 @@ impl Tier {
     }
 }
 
-/// Sherex AMD 1.17: the top cards (RX 6800 XT to 6950 XT, RX 7900, RX 9070; RTX 3090, 4080/4090,
+/// Pixeladão 1.17: the top cards (RX 6800 XT to 6950 XT, RX 7900, RX 9070; RTX 3090, 4080/4090,
 /// 5080/5090): Ultra drawn at 77% of the output instead of 67% ("ultra quality"). The game is held
 /// by the processor and its 30 fps cap well before such a card: what it has to spare goes to a
 /// sharper picture, which costs the card only. The quality levels stay at "high": "ultra" is a
@@ -64,7 +64,7 @@ const MAXIMO: &[(&str, &str)] = &[
     ("rt_dynamic_shadows", "on"),
     ("bvh_quality", "high"),
     ("reflex", "off"),
-    // Sherex AMD 1.17: the frame generation the reference RX 6600 plays with (XeSS 2x; FSR's was
+    // Pixeladão 1.17: the frame generation the reference RX 6600 plays with (XeSS 2x; FSR's was
     // uglier and gave nothing, 11-12/12): base 30 -> 60 shown. Not on 4-6 GB cards (its memory).
     ("frame_generation", "2x"),
     ("frame_generator", "xess"),
@@ -93,7 +93,7 @@ const ULTRA: &[(&str, &str)] = &[
     ("rt_dynamic_shadows", "on"),
     ("bvh_quality", "high"),
     ("reflex", "off"),
-    // Sherex AMD 1.17: the frame generation the reference RX 6600 plays with (XeSS 2x; FSR's was
+    // Pixeladão 1.17: the frame generation the reference RX 6600 plays with (XeSS 2x; FSR's was
     // uglier and gave nothing, 11-12/12): base 30 -> 60 shown. Not on 4-6 GB cards (its memory).
     ("frame_generation", "2x"),
     ("frame_generator", "xess"),
@@ -123,7 +123,7 @@ const ALTO: &[(&str, &str)] = &[
     ("rt_dynamic_shadows", "on"),
     ("bvh_quality", "medium"),
     ("reflex", "off"),
-    // Sherex AMD 1.17: the frame generation the reference RX 6600 plays with (XeSS 2x; FSR's was
+    // Pixeladão 1.17: the frame generation the reference RX 6600 plays with (XeSS 2x; FSR's was
     // uglier and gave nothing, 11-12/12): base 30 -> 60 shown. Not on 4-6 GB cards (its memory).
     ("frame_generation", "2x"),
     ("frame_generator", "xess"),
@@ -151,11 +151,11 @@ const MEDIO: &[(&str, &str)] = &[
     // Aiming turns the depth-of-field blur on: its passes cost fps and hitch the first aims.
     ("depth_of_field", "off"),
     ("reflex", "off"),
-    // Sherex AMD 1.17: the frame generation the reference RX 6600 plays with (XeSS 2x; FSR's was
+    // Pixeladão 1.17: the frame generation the reference RX 6600 plays with (XeSS 2x; FSR's was
     // uglier and gave nothing, 11-12/12): base 30 -> 60 shown. Not on 4-6 GB cards (its memory).
     ("frame_generation", "2x"),
     ("frame_generator", "xess"),
-    // Sherex AMD 2.1.28: lens flares at a sixteenth of the screen: lights look sharper (a player's
+    // Pixeladão 2.1.28: lens flares at a sixteenth of the screen: lights look sharper (a player's
     // report of 14/12) and the pass costs less.
     ("lens_flares_screen_res_div_exponent", "4"),
 ];
@@ -173,7 +173,7 @@ const BAIXO: &[(&str, &str)] = &[
     ("reflection_quality", "low"),
     ("volumetrics_quality", "low"),
     ("water_quality", "low"),
-    // Sherex AMD 2.1.28: "low" made the skin look like a rag doll (a player's report of 14/12).
+    // Pixeladão 2.1.28: "low" made the skin look like a rag doll (a player's report of 14/12).
     ("alpha_transmission", "medium"),
     ("decal_quality", "low"),
     ("deepsurface_quality", "low"),
@@ -186,12 +186,12 @@ const BAIXO: &[(&str, &str)] = &[
     ("bvh_quality", "low"),
     ("depth_of_field", "off"),
     ("reflex", "off"),
-    // Sherex AMD 2.1.28: lens flares at a sixteenth of the screen: lights look sharper (a player's
+    // Pixeladão 2.1.28: lens flares at a sixteenth of the screen: lights look sharper (a player's
     // report of 14/12) and the pass costs less.
     ("lens_flares_screen_res_div_exponent", "4"),
 ];
 
-/// Sherex AMD 1.17: what a card is beside its memory.
+/// Pixeladão 1.17: what a card is beside its memory.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Class {
     /// The fastest of each family: the sharper Máximo.
@@ -213,7 +213,7 @@ fn class(gpu: &str) -> Class {
     }
 }
 
-/// Sherex AMD 1.17: 4 GB cards (RX 6500 XT, RX 5500 XT 4 GB, GTX 1650...): Baixo with the nearer
+/// Pixeladão 1.17: 4 GB cards (RX 6500 XT, RX 5500 XT 4 GB, GTX 1650...): Baixo with the nearer
 /// object detail (fewer objects drawn and kept) and the game's distant shadows off, so the card
 /// stays inside its memory: on an RX 6500 XT (x4 link) what spills stalls everything. "Massinha"
 /// is the price; the launcher also gives these cards a 1,200 MB streaming budget, FSR 3.1 and the
@@ -229,7 +229,7 @@ const MINIMO: &[(&str, &str)] = &[
     ("reflection_quality", "low"),
     ("volumetrics_quality", "low"),
     ("water_quality", "low"),
-    // Sherex AMD 2.1.28: "low" made the skin look like a rag doll (a player's report of 14/12).
+    // Pixeladão 2.1.28: "low" made the skin look like a rag doll (a player's report of 14/12).
     ("alpha_transmission", "medium"),
     ("decal_quality", "low"),
     ("deepsurface_quality", "low"),
@@ -242,7 +242,7 @@ const MINIMO: &[(&str, &str)] = &[
     ("bvh_quality", "low"),
     ("depth_of_field", "off"),
     ("reflex", "off"),
-    // Sherex AMD 2.1.28: lens flares at a sixteenth of the screen: lights look sharper (a player's
+    // Pixeladão 2.1.28: lens flares at a sixteenth of the screen: lights look sharper (a player's
     // report of 14/12) and the pass costs less.
     ("lens_flares_screen_res_div_exponent", "4"),
 ];

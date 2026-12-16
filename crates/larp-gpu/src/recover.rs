@@ -1,4 +1,4 @@
-//! Sherex AMD 2.0.29: the card's memory the system moved to the PC's, brought back.
+//! Pixeladão 2.0.29: the card's memory the system moved to the PC's, brought back.
 //!
 //! **What the players' logs show** (3,790 games sent to the Discord channel, 13-14/12). On an 8 GB
 //! card the game runs at the card's budget the whole time: the detail governor sits at its last
@@ -56,7 +56,7 @@ fn enabled() -> bool {
         let on = match asked.as_deref() {
             Some("0" | "off" | "false") => false,
             Some("1" | "on" | "true") => true,
-            // Sherex AMD 2.1.28: off unless asked. The player's 63-minute test of 14/12 (RX 6600) ran it
+            // Pixeladão 2.1.28: off unless asked. The player's 63-minute test of 14/12 (RX 6600) ran it
             // four times (21-30 ms each) and five seconds later the memory in the PC's was the same
             // (415 -> 419, 477 -> 477, 496 -> 496, 518 -> 519 MB): what the system moved is not in these
             // heaps, or the system does not bring it back this way.

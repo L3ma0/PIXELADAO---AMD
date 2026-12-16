@@ -236,9 +236,9 @@ const UNCAPPED_VIEWS: u32 = 1 << 21;
 // vkd3d can accept a larger heap even though replacement shaders still
 // require the portable layout (PR #204).
 //
-// Sherex AMD: on an AMD card the large heap stays, as before 0.7.0. VODKA 0.7.0 keeps
+// Pixeladão: on an AMD card the large heap stays, as before 0.7.0. VODKA 0.7.0 keeps
 // Radeon on the portable heap for its own translator and replacement shaders
-// (vodka-rdna 1e96b93); Sherex's are the larp AMD translator's and the
+// (vodka-rdna 1e96b93); Pixeladão's are the larp AMD translator's and the
 // `shader-replace-amd-wide` built for the 2,097,152-slot heap, and a heap of the other
 // size than they were made for is what hung VODKA 0.4.14 entering the world (and the
 // whole translation cache would be made again). `LARP_UNCAPPED_VIEWS=0` keeps the
@@ -4390,7 +4390,7 @@ mod tests {
     #[test]
     fn portable_layout_on_wine_and_radeon() {
         assert!(super::probe_large_heap(false, false, None));
-        // Sherex AMD: AMD keeps the large heap (its replacement shaders are made for it).
+        // Pixeladão: AMD keeps the large heap (its replacement shaders are made for it).
         assert!(super::probe_large_heap(false, true, None));
         assert!(super::probe_large_heap(false, true, Some("1")));
         assert!(!super::probe_large_heap(false, true, Some("0")));

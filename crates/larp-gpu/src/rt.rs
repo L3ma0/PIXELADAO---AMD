@@ -199,11 +199,11 @@ static READY: OnceLock<Option<Ready>> = OnceLock::new();
 
 /// `LARP_RT=off` keeps the DXR bindings valid with an empty TLAS.
 ///
-/// Sherex AMD: on an AMD card it is experimental. An RX 6600 hung (DXGI_ERROR_DEVICE_HUNG) at the
+/// Pixeladão: on an AMD card it is experimental. An RX 6600 hung (DXGI_ERROR_DEVICE_HUNG) at the
 /// first frames that traced, as the hold ([`held`]) ended, 4 times in 4 in the 1.15.28 tests, with
 /// the top level traced empty and with one of an instance no ray meets; with the top level of one
 /// instance 10 000 km out ([`make_empty`]'s far triangle, `off` only) the same card played 6 minutes
-/// with no hang (11/12, Sherex 1.9.28). 1.16.28 offers it again, marked experimental.
+/// with no hang (11/12, Pixeladão 1.9.28). 1.16.28 offers it again, marked experimental.
 fn off() -> bool {
     static OFF: OnceLock<bool> = OnceLock::new();
     *OFF.get_or_init(|| {
@@ -269,7 +269,7 @@ fn made() -> Option<&'static Ready> {
 /// dropped, nor with them held back 300 frames. So it is the first tracing frames meeting the
 /// world's loading, not what is traced.
 ///
-/// Sherex AMD: held back the scene has no lighting from the tracing (black rooms, blown-out
+/// Pixeladão: held back the scene has no lighting from the tracing (black rooms, blown-out
 /// lights), and at 5-8 fps 300 frames were 40-60 s, re-armed by any 30-frame stretch without (a
 /// menu, a cut). So the hold also ends after the time `LARP_RT_HOLD_FRAMES` takes at 30 fps (300:
 /// 10 s, what was tried safe), never under 60 frames, and re-arms only after a stretch without of
@@ -278,7 +278,7 @@ fn held() -> bool {
     static FRAMES: OnceLock<u64> = OnceLock::new();
     let frames = *FRAMES.get_or_init(|| {
         let asked = std::env::var("LARP_RT_HOLD_FRAMES").ok().and_then(|v| v.trim().parse().ok());
-        // Sherex AMD 2.0.34: the report, after a 2.0.32/2.0.33 build: "os glitch e luz
+        // Pixeladão 2.0.34: the report, after a 2.0.32/2.0.33 build: "os glitch e luz
         // piscante voltaram, depois da tela de loading". A loading screen is exactly
         // [`HOLD_GAP`] frames with no tracing, so the hold re-armed there and the scene
         // came out of the loading with its tracing dropped for 10 s: no lighting from
@@ -328,7 +328,7 @@ fn hold_left(frames: u64, frames_in: u64, ms_in: u64) -> bool {
 /// Frames without a dispatch that traces after which [`held`] holds the next ones back again.
 const HOLD_GAP: u64 = 30;
 
-/// Sherex AMD 2.0.34: the frames without a dispatch that traces after which the hold re-arms
+/// Pixeladão 2.0.34: the frames without a dispatch that traces after which the hold re-arms
 /// (`LARP_RT_HOLD_REARM_FRAMES`). The 30 above caught every menu and every loading screen;
 /// a loading screen is the one the world comes back from with its lighting missing, so the
 /// default waits for a gap longer than a loading screen's own stretch without tracing.
@@ -344,10 +344,10 @@ fn rearm_gap() -> u64 {
     })
 }
 
-/// Sherex AMD: and the time without, so a few slow frames (a menu, a cut) do not re-arm it.
+/// Pixeladão: and the time without, so a few slow frames (a menu, a cut) do not re-arm it.
 const HOLD_GAP_MS: u64 = 3000;
 
-/// Sherex AMD: the fewest frames [`held`] holds, however long they take.
+/// Pixeladão: the fewest frames [`held`] holds, however long they take.
 const HOLD_LEAST: u64 = 60;
 
 #[cfg(test)]
@@ -684,7 +684,7 @@ static POS: [AtomicU64; 10] = [const { AtomicU64::new(0) }; 10];
 
 /// The empty top level, built on a list of ours and run now.
 ///
-/// Sherex AMD: while [`off`] every query traces this structure for the whole run, and a top level
+/// Pixeladão: while [`off`] every query traces this structure for the whole run, and a top level
 /// of no instances hangs RDNA 2 (`DXGI_ERROR_DEVICE_HUNG` seconds into the world, right after
 /// `LARP_RT_HOLD_FRAMES` lets the first rays through: the driver's walk of a structure with no
 /// root; seen on an RX 6600, and on an RX 6650 XT by `TrinityForever15/larp-amd-rdna2` v1.4.0,
@@ -1856,7 +1856,7 @@ fn slab_counts() -> (u64, u64, usize, u64, usize) {
     (s.leases, s.leased, s.by_id.len(), s.by_id.values().map(|b| b.len).sum(), own)
 }
 
-/// Sherex AMD 1.17: the ray-tracing memory by part, a line a minute in every build (beside
+/// Pixeladão 1.17: the ray-tracing memory by part, a line a minute in every build (beside
 /// `crate::cardmem`'s summary), to see what of it can go sooner: the title's blocks (made whole
 /// on an AMD host, `crate::sparse` `LARP_WHOLE`, where their whole size is held) and what is
 /// built in them, the prebuilt structures' slabs against the ranges leased in them (a slab goes

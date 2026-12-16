@@ -1,5 +1,5 @@
 /*
- * Sherex AMD: the launcher in Portuguese or English. The language follows the PC's (Windows
+ * Pixeladão: the launcher in Portuguese or English. The language follows the PC's (Windows
  * display language, as the webview reports it) unless one is picked in the rail; the pick is
  * kept in localStorage and applies after a reload.
  *
@@ -11,7 +11,7 @@
  * is (the console's lines, the language picker).
  */
 import pairs from './i18n-pairs.json'
-// Sherex AMD: English text with values in it (Rust messages, errors): [pattern, Portuguese].
+// Pixeladão: English text with values in it (Rust messages, errors): [pattern, Portuguese].
 import ptPatterns from './i18n-patterns.json'
 
 export type Lang = 'pt' | 'en'
@@ -80,8 +80,8 @@ const patterns: [RegExp, string][] =
         [/^([\d.,]+) lines captured$/, '$1 linhas registradas'],
         [/^([\d.,]+) \/ ([\d.,]+) verified · SHA-256$/, '$1 / $2 verificados · SHA-256'],
         [/^Translating shaders · ([\d.,]+) \/ ([\d.,]+)$/, 'Traduzindo shaders · $1 / $2'],
-        [/^Sherex AMD v([\w.]+) · base VODKA ([\w.]+) · Quick settings save automatically and apply when the game starts\.$/,
-          'Sherex AMD v$1 · base VODKA $2 · As configurações rápidas salvam sozinhas e valem quando o jogo abrir.'],
+        [/^Pixeladão v([\w.]+) · base VODKA ([\w.]+) · Quick settings save automatically and apply when the game starts\.$/,
+          'Pixeladão v$1 · base VODKA $2 · As configurações rápidas salvam sozinhas e valem quando o jogo abrir.'],
         ...(ptPatterns as [string, string][]).flatMap(([source, to]): [RegExp, string][] => {
           try {
             return [[new RegExp(source), to]]
@@ -113,7 +113,7 @@ function translated(text: string): string | null {
   return lead + to + trail
 }
 
-/** Sherex AMD: `text` (a message from the Rust side) in the language shown, if the table or a pattern has it. */
+/** Pixeladão: `text` (a message from the Rust side) in the language shown, if the table or a pattern has it. */
 export function tr(text: string): string {
   return translated(text) ?? text
 }

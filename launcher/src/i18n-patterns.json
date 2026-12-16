@@ -4,20 +4,20 @@
   "Buscando a soma de verificação da v$1…"
  ],
  [
-  "^Downloading Sherex (AMD|RDNA) v(.+?)…$",
-  "Baixando o Sherex $1 v$2…"
+  "^Downloading Pixeladão (AMD|RDNA) v(.+?)…$",
+  "Baixando o Pixeladão $1 v$2…"
  ],
  [
   "^Verifying SHA-256 checksum…$",
   "Conferindo o SHA-256…"
  ],
  [
-  "^Installing Sherex (AMD|RDNA) v(.+?)…$",
-  "Instalando o Sherex $1 v$2…"
+  "^Installing Pixeladão (AMD|RDNA) v(.+?)…$",
+  "Instalando o Pixeladão $1 v$2…"
  ],
  [
-  "^Updated to v(.+?) — restarting Sherex (AMD|RDNA)…$",
-  "Atualizado para a v$1 — reabrindo o Sherex $2…"
+  "^Updated to v(.+?) — restarting Pixeladão (AMD|RDNA)…$",
+  "Atualizado para a v$1 — reabrindo o Pixeladão $2…"
  ],
  [
   "^Starting update…$",
@@ -100,8 +100,8 @@
   "Não foi possível substituir $1 — feche o VODKA / o jogo antes de atualizar"
  ],
  [
-  "^sherex-compat\\.json names a release that is no version: (.+?)$",
-  "o sherex-compat.json indica uma release que não é uma versão: $1"
+  "^Pixeladão compatibility manifest names a release that is no version: (.+?)$",
+  "o manifesto de compatibilidade do Pixeladão indica uma release que não é uma versão: $1"
  ],
  [
   "^Clean \\((.+?) VODKA shader files, no foreign shader packs\\)\\.$",
@@ -156,8 +156,8 @@
   "bindings.ini linha $1: esperado Chave = Valor"
  ],
  [
-  "^sherex-compat\\.json: schema (.+?) is not known$",
-  "sherex-compat.json: esquema $1 desconhecido"
+  "^Pixeladão compatibility manifest: schema (.+?) is not known$",
+  "manifesto de compatibilidade do Pixeladão: esquema $1 desconhecido"
  ],
  [
   "^bindings\\.ini line (.+?): invalid Sensitivity$",
@@ -232,8 +232,8 @@
   "$1 excede o limite de tamanho de download"
  ],
  [
-  "^Checking (.+?) for Sherex AMD updates$",
-  "Procurando atualizações do Sherex AMD em $1"
+  "^Checking (.+?) for Pixeladão AMD updates$",
+  "Procurando atualizações do Pixeladão AMD em $1"
  ],
  [
   "^bindings\\.ini line (.+?): invalid key$",
@@ -296,8 +296,8 @@
   "Buscando os checksums da v$1…"
  ],
  [
-  "^Downloading Sherex AMD v(.+?)…$",
-  "Baixando o Sherex AMD v$1…"
+  "^Downloading Pixeladão AMD v(.+?)…$",
+  "Baixando o Pixeladão AMD v$1…"
  ],
  [
   "^Reading process output: (.+?)$",

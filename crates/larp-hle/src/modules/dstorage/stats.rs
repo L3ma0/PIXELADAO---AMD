@@ -37,7 +37,7 @@ pub(super) enum Served {
     Failed,
 }
 
-// Sherex AMD (VIctory 8 GB): the counts run in every build (they cost an
+// Pixeladão (VIctory 8 GB): the counts run in every build (they cost an
 // `Instant::now` a phase and a push a request) and a worker says them every
 // ten seconds at info, so a release run shows where the loading time goes
 // (`LARP_DSTORAGE_STATS=0` turns them off). Diagnostics builds also say
@@ -160,17 +160,17 @@ mod on {
             .push(us.min(u128::from(u32::MAX)) as u32);
     }
 
-    /// Sherex AMD (VIctory 8 GB): `LARP_DSTORAGE_STATS=0` turns the counts off.
+    /// Pixeladão (VIctory 8 GB): `LARP_DSTORAGE_STATS=0` turns the counts off.
     fn on() -> bool {
         static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         *ON.get_or_init(|| !matches!(std::env::var("LARP_DSTORAGE_STATS").as_deref().map(str::trim), Ok("0")))
     }
 
-    /// Sherex AMD (VIctory 8 GB): the last line's time (ms since `EPOCH`).
+    /// Pixeladão (VIctory 8 GB): the last line's time (ms since `EPOCH`).
     static LAST_LINE_MS: AtomicU64 = AtomicU64::new(0);
     static EPOCH: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
 
-    /// Sherex AMD (VIctory 8 GB): every ten seconds, the worker that finishes a
+    /// Pixeladão (VIctory 8 GB): every ten seconds, the worker that finishes a
     /// request then says the lines ([`report`]).
     fn report_when_due() {
         let now = EPOCH.get_or_init(Instant::now).elapsed().as_millis() as u64;

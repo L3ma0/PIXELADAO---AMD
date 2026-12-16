@@ -303,7 +303,7 @@ pub fn parse(text: &str) -> Result<Bindings> {
         if line.is_empty() {
             continue;
         }
-        // Sherex AMD 2.0.29: a line this launcher does not take (a section, a key another port or
+        // Pixeladão 2.0.29: a line this launcher does not take (a section, a key another port or
         // tool writes, a value it cannot read) is left alone, as the game itself leaves it
         // (`larp_hle` mnk: "ignoring unknown key"), instead of refusing the whole file. The players'
         // logs of 13-14/12 had `AutoPadLayout`, `Horn`, `AircraftGear`... in the bindings.ini of 74
@@ -419,7 +419,7 @@ fn parse_line(
         if is_unbound(part) {
             continue;
         }
-        // Sherex AMD 2.0.29: a key name this launcher cannot read is skipped, the rest of the line kept.
+        // Pixeladão 2.0.29: a key name this launcher cannot read is skipped, the rest of the line kept.
         let Ok(norm) = normalize_key(part) else {
             continue;
         };
@@ -430,7 +430,7 @@ fn parse_line(
     Ok(())
 }
 
-/// Sherex AMD 2.0.29: the lines of a bindings.ini this launcher does not write back itself: the ones
+/// Pixeladão 2.0.29: the lines of a bindings.ini this launcher does not write back itself: the ones
 /// [`parse_line`] does not take, and `Enabled` (VODKA's own switch, which tools such as TrueKeys set
 /// and [`format_ini`] does not write). [`save`] keeps them at the end of the file as they were.
 fn kept_lines(text: &str) -> Vec<String> {
@@ -590,10 +590,10 @@ pub fn load(path: &Path) -> Result<BindingsPayload> {
 pub fn save(path: &Path, bindings: Bindings) -> Result<BindingsPayload> {
     let clean = validate_and_normalize(bindings)?;
     let mut ini = format_ini(&clean);
-    // Sherex AMD 2.0.29: what the file had that this launcher does not write stays in it.
+    // Pixeladão 2.0.29: what the file had that this launcher does not write stays in it.
     let kept = fs::read_to_string(path).map(|t| kept_lines(&t)).unwrap_or_default();
     if !kept.is_empty() {
-        ini.push_str("\n# Kept as they were: lines the Sherex launcher does not edit (another tool's, or a newer version's).\n");
+        ini.push_str("\n# Kept as they were: lines the Pixeladão launcher does not edit (another tool's, or a newer version's).\n");
         for line in kept {
             ini.push_str(&line);
             ini.push('\n');
@@ -639,7 +639,7 @@ mod tests {
         assert_eq!(parsed.keys["Focus"], vec!["CapsLock", "Mouse4"]);
     }
 
-    /// Sherex AMD 2.0.29: a bindings.ini with lines another port or tool wrote (the players' logs:
+    /// Pixeladão 2.0.29: a bindings.ini with lines another port or tool wrote (the players' logs:
     /// `AutoPadLayout`, `Horn`, `AircraftGear`...) is read as the game reads it, and saving keeps them.
     #[test]
     fn foreign_lines_are_skipped_on_read_and_kept_on_save() {

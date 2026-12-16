@@ -65,108 +65,104 @@ pub struct LaunchOptions {
     pub dstorage_cache_gb: Option<u64>,
     pub use_mfg_unlocker: bool,
     pub mfg_unlocker: PathBuf,
-    /// Sherex AMD: mouse and keyboard play the game (`LARP_MNK`). Off leaves the player's slot to
+    /// Pixeladão: mouse and keyboard play the game (`LARP_MNK`). Off leaves the player's slot to
     /// the controller (an XInput pad was only read in the F10 menu with it on).
     pub keyboard_mouse: bool,
-    /// Sherex AMD 2.0.29: TrueKeys' native keyboard and mouse controls (`crate::truekeys`), installed
+    /// Pixeladão 2.0.29: TrueKeys' native keyboard and mouse controls (`crate::truekeys`), installed
     /// in the game folder at each Play while on and taken out when off; the engine's own keyboard
     /// and mouse, its raw-input thread and its prompt icons then stay off.
     pub true_keys: bool,
-    /// Sherex AMD 2.1.28: written textures of different formats kept apart in the alias pool
+    /// Pixeladão 2.1.28: written textures of different formats kept apart in the alias pool
     /// (`LARP_ALIAS_WRITTEN_APART`): the black squares and coloured blocks with the VRAM saver on.
     pub alias_written_apart: bool,
-    /// Sherex AMD 2.1.28: the experimental VRAM recovery (`LARP_VRAM_RECOVER`; off: in the 14/12 test
+    /// Pixeladão 2.1.28: the experimental VRAM recovery (`LARP_VRAM_RECOVER`; off: in the 14/12 test
     /// it brought nothing back).
     pub vram_recover: bool,
-    /// Sherex AMD 2.1.28: Moon's memory smoother for long sessions (`LARP_SMOOTHER`).
+    /// Pixeladão 2.1.28: Moon's memory smoother for long sessions (`LARP_SMOOTHER`).
     pub smoother: bool,
-    /// Sherex AMD 2.1.28: 1.5 s of the streaming's own budget after a pause (`LARP_PAUSE_EASE_MS`).
+    /// Pixeladão 2.1.28: 1.5 s of the streaming's own budget after a pause (`LARP_PAUSE_EASE_MS`).
     pub pause_ease: bool,
-    /// Sherex AMD 2.1.28: ray tracing held only on the way into the world, not after each loading
+    /// Pixeladão 2.1.28: ray tracing held only on the way into the world, not after each loading
     /// screen (`LARP_RT_HOLD_REARM_FRAMES` 120, else the old 30).
     pub rt_hold_once: bool,
-    /// Sherex AMD: VODKA 0.5.0's true async compute queue (`LARP_ASYNC_COMPUTE`), off on AMD.
+    /// Pixeladão: VODKA 0.5.0's true async compute queue (`LARP_ASYNC_COMPUTE`), off on AMD.
     pub async_compute: bool,
-    /// Sherex AMD: VODKA 0.5.0's deferred list translation on our threads (`LARP_DEFER_LISTS`).
+    /// Pixeladão: VODKA 0.5.0's deferred list translation on our threads (`LARP_DEFER_LISTS`).
     pub defer_lists: bool,
-    /// Sherex AMD: frames that trace held back on entering the world (`LARP_RT_HOLD_FRAMES`).
+    /// Pixeladão: frames that trace held back on entering the world (`LARP_RT_HOLD_FRAMES`).
     pub rt_hold_frames: Option<u64>,
-    /// Sherex AMD: install a newer Sherex AMD release from GitHub by itself (on start, and every
-    /// few hours while the launcher is open; after the game closes when it is running). Off: the
-    /// launcher only says that one is there.
-    pub auto_update: bool,
-    /// Sherex AMD: send each session's log (no user name in it) and a summary of the PC to the
-    /// Sherex developer, where `sherex-compat.json` names a place for them (`logshare`).
+    /// Pixeladão: send each session's log (no user name in it) and a summary of the PC to the
+    /// Pixeladão developer, where `sherex-compat.json` names a place for them (`logshare`).
     pub share_logs: bool,
-    /// Sherex AMD: AMD Anti-Lag 2 in the engine (`LARP_ANTILAG`), on by default.
+    /// Pixeladão: AMD Anti-Lag 2 in the engine (`LARP_ANTILAG`), on by default.
     pub anti_lag: bool,
-    /// Sherex AMD: the launcher's own defaults this config has been brought to (missing in an
+    /// Pixeladão: the launcher's own defaults this config has been brought to (missing in an
     /// older one: 0). 1: the stream budget is the engine's automatic one, no longer 2500 MB.
     #[serde(default)]
     pub sherex_defaults: u32,
-    /// Sherex AMD: "stable" (the main releases) or "test" (test releases too: GitHub pre-releases).
+    /// Pixeladão: "stable" (the main releases) or "test" (test releases too: GitHub pre-releases).
     pub update_channel: String,
-    /// Sherex AMD: exclusive fullscreen (`LARP_DISPLAY_MODE=exclusive`): the screen is set to the
+    /// Pixeladão: exclusive fullscreen (`LARP_DISPLAY_MODE=exclusive`): the screen is set to the
     /// game's resolution, which the driver's Radeon Super Resolution needs to scale it. Off: the
     /// borderless window, which RSR does not see.
     pub exclusive_fullscreen: bool,
-    /// Sherex AMD: ray tracing off in the whole game (`LARP_RT=off`, rays against one instance
+    /// Pixeladão: ray tracing off in the whole game (`LARP_RT=off`, rays against one instance
     /// 10 000 km out: no BVH builds of the title's, no structure memory on the card), and the F10
     /// ray-traced options at their lowest. Hidden in 1.15.28 (an RX 6600 hung at the first frames
     /// that traced, with an empty top level); offered again in 1.16.28 as experimental, with the
     /// far instance (6 minutes without a hang on an RX 6600).
     pub rt_off: bool,
-    /// Sherex AMD: the alias pool's resources share more memory on the card
+    /// Pixeladão: the alias pool's resources share more memory on the card
     /// (`LARP_ALIAS_OVERLAP_LIMIT=0`: 512 instead of ~1,330 MB on an 8 GB card), which can bring
     /// back bright coloured sparkles on glass, cars and water edges when the picture changes.
     /// Off by default (since 1.11.28; 1.10.28 had it on for cards under 10 GB).
     pub vram_saver: bool,
-    /// Sherex AMD: on a card under 10 GB, the alias pool's common-byte overlap limit stays on
+    /// Pixeladão: on a card under 10 GB, the alias pool's common-byte overlap limit stays on
     /// (`LARP_ALIAS_OVERLAP_LIMIT` unset: ~1,330 MB instead of 512 on an 8 GB card): no bright
     /// coloured sparkles or green patches on water, glass and cars. Off by default; on 8 GB the
     /// streamed textures go a level or two lower to fit. `vram_saver` wins.
     pub water_fix: bool,
-    /// Sherex AMD: how a picture of another aspect than the monitor's fills it: "stretch" (the whole
+    /// Pixeladão: how a picture of another aspect than the monitor's fills it: "stretch" (the whole
     /// monitor, `LARP_BORDERLESS_STRETCH=1`; exclusive fullscreen asks the screen to stretch),
     /// "crop" (borderless: enlarged keeping its aspect, the sides past the monitor cut,
     /// `LARP_BORDERLESS_CROP=1`) or "bars" (its aspect, black bars around). "stretch" by default
     /// (since 1.14.28).
     pub fill_screen: String,
-    /// Sherex AMD 1.16.28: the on-screen button prompts (`LARP_PROMPTS`): "auto" (the last device
+    /// Pixeladão 1.16.28: the on-screen button prompts (`LARP_PROMPTS`): "auto" (the last device
     /// used: PlayStation symbols for a DualShock 4 or DualSense read by the engine, Xbox for an
     /// XInput pad, key caps for the keyboard), "playstation" (always: a DualShock through
     /// DS4Windows or Steam shows as an Xbox pad), "xbox" or "keys".
     pub prompts: String,
-    /// Sherex AMD 1.17: how a DualShock 4 or DualSense comes in (`LARP_DUALSENSE`): "auto" (read
+    /// Pixeladão 1.17: how a DualShock 4 or DualSense comes in (`LARP_DUALSENSE`): "auto" (read
     /// straight from HID, giving way to the Xbox pad Steam or DS4Windows makes of it), "direct"
     /// (straight only: while it reports, a virtual pad is left out, so no press arrives twice) or
     /// "remapper" (not read straight: only the Xbox pad of Steam or DS4Windows). Players with a
     /// PS4 pad could not play (12/12): a way out that needs no one's help.
     pub ps_pad: String,
-    /// Sherex AMD 1.17: the engine's limiter of the streamed pool (`LARP_POOL_LIMIT`): "auto" (as
+    /// Pixeladão 1.17: the engine's limiter of the streamed pool (`LARP_POOL_LIMIT`): "auto" (as
     /// "scenes" on a card of 8 GB or less), "off", "scenes" (room made in the cutscenes, the city's far
     /// textures thinned at once; nothing held there, or the title cuts them short), "game" (also,
     /// out of them, the pool held while the card is past its limit) or "total" (also never past the
     /// stream budget out of them). The 13/12 benchmark: the pool rose ~1 GB past the stream budget
     /// in cutscenes.
     pub vram_hold: String,
-    /// Sherex AMD 1.17: the card's use the limiter holds at (`LARP_POOL_LIMIT_MB`); `None`: the
+    /// Pixeladão 1.17: the card's use the limiter holds at (`LARP_POOL_LIMIT_MB`); `None`: the
     /// system's budget less the engine's margin.
     pub vram_hold_mb: Option<u64>,
-    /// Sherex AMD 2.0: the engine's detail governor (`LARP_DETAIL_GOVERNOR`): near the card's budget
+    /// Pixeladão 2.0: the engine's detail governor (`LARP_DETAIL_GOVERNOR`): near the card's budget
     /// the object detail distance and the textures go down on their own, before it is past, and
     /// back with room; in a scene at once. "auto" (on for a card of 8 GB or less), "on", "off".
     pub detail_governor: String,
-    /// Sherex AMD 2.0: the cache's generation this config cleaned for (`cleanup::CACHE_EPOCH`); 0
+    /// Pixeladão 2.0: the cache's generation this config cleaned for (`cleanup::CACHE_EPOCH`); 0
     /// in a config of a launcher before 2.0 (a field it lacks), so that one is asked to clean once.
     #[serde(default)]
     pub cache_epoch: u32,
-    /// Sherex AMD 1.16.28: the Kerosene mod menu (MIT, ACDevkit), shipped in the package's
+    /// Pixeladão 1.16.28: the Kerosene mod menu (MIT, ACDevkit), shipped in the package's
     /// `kerosene` folder and put beside vodka.exe while this is on (`process::sync_kerosene`):
     /// `xinput1_4.dll` and `mods\`. Off by default; turned off, only what the launcher put there
     /// goes (a Kerosene installed by hand stays).
     pub kerosene: bool,
-    /// Sherex AMD 1.17: the Lafy Music radio (Spotify, YouTube links or a folder of songs on the car
+    /// Pixeladão 1.17: the Lafy Music radio (Spotify, YouTube links or a folder of songs on the car
     /// radio; dukezaummm/Lafy-Music, from kunaiss's GTA 6 Custom Radio Station) on letilav0's VISE,
     /// shipped in the package's `lafy` folder and put beside vodka.exe while this is on
     /// (`process::sync_lafy`). VISE takes `xinput1_4.dll`, so Kerosene is then loaded by the engine's own
@@ -174,7 +170,7 @@ pub struct LaunchOptions {
     pub lafy_music: bool,
 }
 
-/// Sherex AMD: see [`LaunchOptions::sherex_defaults`].
+/// Pixeladão: see [`LaunchOptions::sherex_defaults`].
 pub const SHEREX_DEFAULTS: u32 = 1;
 
 impl Default for LaunchOptions {
@@ -183,7 +179,7 @@ impl Default for LaunchOptions {
             console: "series-s".into(),
             resolution: DEFAULT.into(),
             skip_intro: true,
-            // Sherex AMD: the engine's own (a third of the card's memory under 10 GB, none above),
+            // Pixeladão: the engine's own (a third of the card's memory under 10 GB, none above),
             // as VODKA has it: 2500 MB held 12 and 16 GB cards to an 8 GB card's streaming.
             stream_budget: None,
             card_budget: None,
@@ -217,8 +213,7 @@ impl Default for LaunchOptions {
             async_compute: false,
             defer_lists: true,
             rt_hold_frames: Some(300),
-            auto_update: true,
-            share_logs: true,
+            share_logs: false,
             anti_lag: true,
             sherex_defaults: SHEREX_DEFAULTS,
             update_channel: "stable".into(),
@@ -263,7 +258,7 @@ pub struct Config {
     pub theme: Theme,
 }
 
-/// Sherex AMD: brings a config saved by an older launcher to today's defaults, once. Every config
+/// Pixeladão: brings a config saved by an older launcher to today's defaults, once. Every config
 /// holds every option, so 2500 MB, the old default, is taken for the default and goes back to the
 /// engine's automatic budget; any other value was chosen and stays. Whether anything changed.
 fn migrate_sherex_defaults(launch: &mut LaunchOptions) -> bool {
@@ -318,7 +313,7 @@ impl Config {
                 PathBuf::new()
             }
         });
-        // Sherex AMD: saves, settings and caches in %LOCALAPPDATA%\sherex-amd, as the Sherex
+        // Pixeladão: saves, settings and caches in %LOCALAPPDATA%\sherex-amd, as the Pixeladão
         // launcher scripts keep them (so the F10 settings and compiled pipelines carry over).
         let sherex = env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("sherex-amd"));
         let data_dir = from_env("LARP_DATA_DIR").unwrap_or_else(|| {
@@ -350,6 +345,10 @@ impl Config {
                     .ok()
                     .and_then(|exe| exe.parent().map(Path::to_owned));
                 let mut dirty = migrate_core_exe(&mut config.paths, beside.as_deref());
+                if config.launch.share_logs {
+                    config.launch.share_logs = false;
+                    dirty = true;
+                }
                 let clamped = config.launch.subrender_workers.clamp(5, 8);
                 if clamped != config.launch.subrender_workers {
                     config.launch.subrender_workers = clamped;
@@ -560,7 +559,7 @@ pub fn validate_path(key: &str, path: &Path) -> Result<()> {
 }
 
 pub fn migrate_core_exe(paths: &mut Paths, beside: Option<&Path>) -> bool {
-    // Sherex AMD: a shader folder that no longer exists (the install was moved) is forgotten, so
+    // Pixeladão: a shader folder that no longer exists (the install was moved) is forgotten, so
     // the one beside vodka.exe is used.
     let mut changed = false;
     if !paths.shader_replace.as_os_str().is_empty() && !paths.shader_replace.is_dir() {
@@ -649,7 +648,7 @@ mod tests {
 
     #[test]
     fn a_saved_rt_off_stays_and_the_new_options_have_defaults() {
-        // Sherex AMD 1.16.28: ray tracing off is offered again (experimental).
+        // Pixeladão 1.16.28: ray tracing off is offered again (experimental).
         let dir = tempfile::tempdir().unwrap();
         fs::write(
             dir.path().join("launcher-config.json"),

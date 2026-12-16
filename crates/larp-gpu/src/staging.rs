@@ -73,7 +73,7 @@ impl Usage {
     }
 
     fn expired(&mut self, finished: u64, now: u64) -> bool {
-        // Sherex AMD 2.0.31: the smoother shortens the window in a long session
+        // Pixeladão 2.0.31: the smoother shortens the window in a long session
         // (`crate::smoother`); it never lengthens it.
         let idle_ms = crate::smoother::idle_ms(IDLE_MS);
         self.reusable(finished) && now.saturating_sub(*self.idle_since.get_or_insert(now)) >= idle_ms
@@ -104,7 +104,7 @@ impl<B> Staging<B> {
     pub(crate) fn trim(&mut self, finished: u64, now: u64) -> Vec<B> {
         let mut idle = 0usize;
         let mut released = Vec::new();
-        // Sherex AMD 2.0.31: in a long session the smoother asks for every spare
+        // Pixeladão 2.0.31: in a long session the smoother asks for every spare
         // arena at once (only the one being cut from stays), instead of the four
         // this kept idle; the arenas are 16 MiB each (`crate::smoother`).
         let spares = if crate::smoother::drop_spares() { 0 } else { MAX_IDLE_ARENAS };

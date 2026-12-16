@@ -42,7 +42,7 @@ const VISIBLE: usize = 14;
 const LABEL_AT: u16 = 2;
 const VALUE_AT: u16 = 34;
 const WHEN_AT: u16 = 60;
-/// Rows of the selected option's description (Sherex AMD: four, which the longer
+/// Rows of the selected option's description (Pixeladão: four, which the longer
 /// descriptions and their Portuguese, `super::pt`, take; the panel still fits a 720-row output).
 const ABOUT_ROWS: usize = 4;
 /// Rows of when its change takes effect.
@@ -1165,7 +1165,7 @@ mod tests {
                 }
                 act_on(s, CONFIRM);
                 let opt = &s.opts[rows[row]];
-                // Sherex AMD: the menu speaks the launcher's language (`pt::t`).
+                // Pixeladão: the menu speaks the launcher's language (`pt::t`).
                 assert_eq!(when_text(opt.when(s.live)).0, t("next start", "próx. início"));
                 assert_ne!(opt.wanted, opt.running);
                 assert_eq!(opt.queued, None);
@@ -1207,7 +1207,7 @@ mod tests {
         }
     }
 
-    /// Sherex AMD: every letter of the menu's own Portuguese is one the overlay's font draws
+    /// Pixeladão: every letter of the menu's own Portuguese is one the overlay's font draws
     /// (printable ASCII and its accented letters), so none shows as a box.
     #[test]
     fn the_menus_portuguese_is_drawn() {

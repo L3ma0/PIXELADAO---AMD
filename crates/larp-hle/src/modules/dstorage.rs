@@ -517,7 +517,7 @@ fn streaming_workers(base: usize, parallelism: usize, ecores: usize) -> usize {
 
 /// The scheduler, with its workers started on first use; `None` if not
 /// even one worker could start.
-/// Sherex AMD 1.17: the disk readers' Windows thread priority (`LARP_DSTORAGE_PRIORITY`: normal
+/// Pixeladão 1.17: the disk readers' Windows thread priority (`LARP_DSTORAGE_PRIORITY`: normal
 /// 0, above 1, highest 2; normal unless set). VODKA keeps them at NORMAL while the title's threads
 /// run at up to ABOVE_NORMAL (`placement`): on a busy 6-core CPU a reader then waits for a
 /// processor with the queue full (12/12, RX 6600 + Ryzen 5 5600G: 2-3 of 6 readers busy with
@@ -645,7 +645,7 @@ fn work(scheduler: &'static Scheduler) {
     crate::modules::placement::bind_background_ecores(true);
     // Decompression stays at NORMAL by default so Windows never starves world/map streaming
     // behind game threads on 6C/12T CPUs (#185), while audio workers stay protected at
-    // HIGHEST / TIME_CRITICAL; Sherex AMD 1.17: `DISK_PRIORITY` can raise it, and the A/B can
+    // HIGHEST / TIME_CRITICAL; Pixeladão 1.17: `DISK_PRIORITY` can raise it, and the A/B can
     // change it while the game runs (applied at the next request).
     let mut applied = i32::MIN;
     let mut lanes = scheduler.lock();

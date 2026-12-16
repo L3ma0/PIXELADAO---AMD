@@ -727,7 +727,7 @@ pub struct StreamPager {
     /// `g_mem_stream_category_budgets`: ten budgets of eight bytes each,
     /// set with the pool's by `xmem_set_stream_budgets`.
     pub categories: usize,
-    /// Sherex AMD 1.17 (from larp 1543b9a6, #2203): `g_sys_pause_q`, the title's pause reasons, a
+    /// Pixeladão 1.17 (from larp 1543b9a6, #2203): `g_sys_pause_q`, the title's pause reasons, a
     /// byte; bit 1 is held while the title waits for the streaming around a point (its pause of
     /// kind 2). `sys_pause_update_q` at title+0x22264D0; the kind 2 request at +0x23D5232.
     pub pause: usize,
@@ -825,12 +825,12 @@ pub struct RenderPhases {
     pub id: usize,
     /// Our names for the numbers we know.
     pub names: &'static [(u32, &'static str)],
-    /// Sherex AMD (VIctory 8 GB, from Port Gellhorn 0.8.5): the queue the
+    /// Pixeladão (VIctory 8 GB, from Port Gellhorn 0.8.5): the queue the
     /// recording threads take the frame's parallel phases from.
     pub queue: PhaseQueue,
 }
 
-/// Sherex AMD (VIctory 8 GB, from Port Gellhorn 0.8.5, luannzin/port-gellhorn
+/// Pixeladão (VIctory 8 GB, from Port Gellhorn 0.8.5, luannzin/port-gellhorn
 /// c4dd2f2): the queue `frame_run_render_phases` hands a run of parallel
 /// phases to the recording threads through, one job each: a ring of 128 job
 /// pointers under a lock, pushed at `write` and taken at `read` (each the

@@ -489,7 +489,7 @@ impl Pending {
             return;
         };
         let compute = made.is_some() && is_compute;
-        // Sherex AMD 1.17: in the launcher's preparation ([`PREPARING`], a process of its own that
+        // Pixeladão 1.17: in the launcher's preparation ([`PREPARING`], a process of its own that
         // ends once it is done, `prepare_listed`) nothing is kept: each pipeline is made for its blob and the
         // driver's cache and let go, compute and preloaded ones too. Kept, the 13/12 preparation
         // held 20 GB with 101,840 of 112,050 made on a 16 GB PC, Windows compressing 8.3 GB of
@@ -1456,7 +1456,7 @@ fn listed() {
     progress();
 }
 
-/// Sherex AMD: before the game, on the preparation's thread: every pipeline the list of earlier
+/// Pixeladão: before the game, on the preparation's thread: every pipeline the list of earlier
 /// runs names is made by the workers, as the title's menu would make them, so its blobs are on
 /// disk when the game starts (after an update or a new driver the menu compiled them all again:
 /// "Compiling pipelines 36576 / 96230"). `report(made, of)` is called twice a second. Returns
@@ -2118,7 +2118,7 @@ fn amd_left_out(shaders: &[Arc<Shader>]) -> Option<&'static str> {
     if *KEEP.get_or_init(|| std::env::var_os("LARP_AMD_GLASS_PREPASS").is_some_and(|v| v == "1")) {
         return None;
     }
-    // Sherex AMD (VODKA 0.7.0): kept on the RX 6000/7000 cards VODKA lists ([`left_out_on_amd`]: the car glass
+    // Pixeladão (VODKA 0.7.0): kept on the RX 6000/7000 cards VODKA lists ([`left_out_on_amd`]: the car glass
     // stays), left out elsewhere on AMD (the RX 9000 crashes).
     let _ = AMD_GLASS_PREPASS;
     shaders
@@ -2127,7 +2127,7 @@ fn amd_left_out(shaders: &[Arc<Shader>]) -> Option<&'static str> {
         .then_some("AMD amdxc64 breakable-glass prepass crash workaround (LARP_AMD_GLASS_PREPASS=1 keeps it)")
 }
 
-/// Sherex AMD: the PC's physical memory in GiB (`GlobalMemoryStatusEx`'s `ullTotalPhys`,
+/// Pixeladão: the PC's physical memory in GiB (`GlobalMemoryStatusEx`'s `ullTotalPhys`,
 /// rounded down: a 16 GB PC reports 15, a 32 GB one 31). `None` where it cannot be asked.
 pub(crate) fn total_ram_gib() -> Option<u64> {
     #[cfg(windows)]
@@ -2143,7 +2143,7 @@ pub(crate) fn total_ram_gib() -> Option<u64> {
     }
 }
 
-/// Sherex AMD: the pipeline compiles the PC's memory holds at once. The driver's compiler takes
+/// Pixeladão: the pipeline compiles the PC's memory holds at once. The driver's compiler takes
 /// 400 to 600 MiB of working set a compile on the calling thread, so eight at once are up to
 /// ~5 GiB: on a 16 GB PC (the title's 6 GiB pool, Windows and the game's streaming besides) at most
 /// 4, on 24 GB 6; from 32 GB no cap of its own (an AMD host's 8 holds). Unknown: no cap.
@@ -2155,7 +2155,7 @@ pub(crate) fn ram_worker_cap(ram_gib: Option<u64>) -> usize {
     }
 }
 
-/// Sherex AMD: the shader preparation runs without the title ([`prepare_listed`]): no 6 GiB pool
+/// Pixeladão: the shader preparation runs without the title ([`prepare_listed`]): no 6 GiB pool
 /// of the title's, no streaming, no game. Its compile caps then count 8 GiB more memory (a 16 GB
 /// PC makes 6 at once instead of 4); the commit headroom guard still pauses them when memory runs low.
 pub(crate) static PREPARING: AtomicBool = AtomicBool::new(false);
@@ -2166,7 +2166,7 @@ fn caps_ram_gib() -> Option<u64> {
     if PREPARING.load(Ordering::Relaxed) { ram.map(|gb| gb + 8) } else { ram }
 }
 
-/// Sherex AMD: whether the compile workers were asked for (`LARP_PIPELINE_WORKERS`, VODKA 0.5.0,
+/// Pixeladão: whether the compile workers were asked for (`LARP_PIPELINE_WORKERS`, VODKA 0.5.0,
 /// or `LARP_PRELOAD_THREADS`, larp AMD): then no cap of the host's applies.
 fn asked_workers() -> Option<usize> {
     ["LARP_PIPELINE_WORKERS", "LARP_PRELOAD_THREADS"]
@@ -2174,7 +2174,7 @@ fn asked_workers() -> Option<usize> {
         .find_map(|k| std::env::var(k).ok().and_then(|v| v.trim().parse::<usize>().ok()))
 }
 
-/// Sherex AMD: the most compiles this host makes at once unasked: 8 on an AMD host (amdxc64's
+/// Pixeladão: the most compiles this host makes at once unasked: 8 on an AMD host (amdxc64's
 /// compiler crashed with more, larp #208) and the PC's memory's cap ([`ram_worker_cap`]).
 pub(crate) fn host_worker_limit() -> usize {
     if asked_workers().is_some() {
@@ -2341,7 +2341,7 @@ fn worker_count() -> (usize, usize) {
     let (steady, while_held) = if asked.is_some() {
         limits
     } else {
-        // Sherex AMD: the host's own limit holds too ([`host_worker_limit`]: the PC's memory's cap).
+        // Pixeladão: the host's own limit holds too ([`host_worker_limit`]: the PC's memory's cap).
         let limit = host_worker_limit();
         let (steady, held) = fit_to_free_ram(limits, avail_phys);
         let steady = steady.min(limit).max(1);

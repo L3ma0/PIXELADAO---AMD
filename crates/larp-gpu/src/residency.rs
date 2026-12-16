@@ -149,25 +149,25 @@ fn prune(p: &mut Paging, retired: &mut Vec<ID3D12Resource>) {
 /// The lists must be closed, valid for this queue, and their resources
 /// kept alive until the GPU completes the batch.
 pub(crate) unsafe fn execute(queue: &ID3D12CommandQueue, lists: &[Option<ID3D12CommandList>]) {
-    // Sherex AMD 2.0.29: no list goes out while the VRAM recovery has the card to itself ([`alone`]).
+    // Pixeladão 2.0.29: no list goes out while the VRAM recovery has the card to itself ([`alone`]).
     let _sending = SENDS.read().unwrap_or_else(|e| e.into_inner());
     gate(queue);
     // SAFETY: the caller meets ExecuteCommandLists' requirements.
     unsafe { queue.ExecuteCommandLists(lists) };
 }
 
-/// Sherex AMD 2.0.29: every submission of the host's queues holds this for reading ([`execute`]); the
+/// Pixeladão 2.0.29: every submission of the host's queues holds this for reading ([`execute`]); the
 /// VRAM recovery (`crate::recover`) takes it whole, so that no list is sent between its wait for the
 /// card and its `Evict` / `MakeResident`.
 static SENDS: std::sync::RwLock<()> = std::sync::RwLock::new(());
 
-/// Sherex AMD 2.0.29: holds off [`alone`] while a queue operation that is not a list is put on a host
+/// Pixeladão 2.0.29: holds off [`alone`] while a queue operation that is not a list is put on a host
 /// queue (a tile mapping, `crate::sparse`, `crate::poolheap`).
 pub(crate) fn sending() -> std::sync::RwLockReadGuard<'static, ()> {
     SENDS.read().unwrap_or_else(|e| e.into_inner())
 }
 
-/// Sherex AMD 2.0.29: runs `f` with no submission of the host's going out meanwhile ([`SENDS`]).
+/// Pixeladão 2.0.29: runs `f` with no submission of the host's going out meanwhile ([`SENDS`]).
 pub(crate) fn alone<R>(f: impl FnOnce() -> R) -> R {
     let _all = SENDS.write().unwrap_or_else(|e| e.into_inner());
     f()

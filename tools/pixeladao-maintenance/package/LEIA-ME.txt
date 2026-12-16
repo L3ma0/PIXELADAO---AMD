@@ -1,0 +1,30 @@
+{PRODUCT} {VERSION} — GAME LAUNCHER
+==================================
+
+Launcher Pixeladão com o motor e os componentes necessários incluídos no pacote.
+O projeto adapta código-fonte do Sherex AMD 2.1.28 e mantém os créditos e a licença GPL-3.0-or-later.
+
+Este pacote não inclui arquivos do jogo. Use a sua própria cópia.
+
+INSTALAÇÃO
+----------
+1. Extraia o ZIP inteiro em uma pasta. Não execute o launcher de dentro do arquivo compactado.
+2. Abra pixeladao-launcher.exe.
+3. Selecione a pasta do jogo que contém game_scarlett_master.exe.
+4. Ajuste as opções e inicie o jogo. Na primeira execução, os shaders e pipelines são preparados antes de abrir o jogo; isso pode levar alguns minutos.
+
+O launcher não procura nem instala atualizações próprias automaticamente. Para atualizar, baixe e extraia uma versão completa do Pixeladão.
+
+CONTEÚDO DO PACOTE
+------------------
+pixeladao-launcher.exe     Interface e gerenciamento do jogo.
+vodka.exe                  Motor de jogo compilado a partir do código incluído no projeto.
+shader-replace-amd-wide\   Shaders de substituição para placas AMD compatíveis.
+D3D12\                     Direct3D 12 Agility SDK.
+fsr\                       Componentes AMD FidelityFX.
+licencas\                  Licenças e avisos de terceiros.
+pixeladao-files.txt        Lista de arquivos deste pacote.
+
+LICENÇA E CRÉDITOS
+------------------
+GPL-3.0-or-later. O Pixeladão adapta Sherex AMD, VODKA e LARP. Consulte os arquivos de licença e créditos incluídos. Sem afiliação com a Rockstar Games ou a Take-Two.

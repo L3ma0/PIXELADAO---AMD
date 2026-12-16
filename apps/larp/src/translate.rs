@@ -176,7 +176,7 @@ pub fn run(
     jobs: Option<usize>,
 ) -> Result<()> {
     let paths = crate::default_paths(paths)?;
-    // Sherex AMD: no title in this process: the compile caps count the memory it would hold.
+    // Pixeladão: no title in this process: the compile caps count the memory it would hold.
     larp_gpu::pipeline::preparing();
     // As the layer does, with our replacements (`shader_replace`).
     shader_replace::open().map_err(anyhow::Error::msg)?;
@@ -842,7 +842,7 @@ fn pool<H: Sync>(threads: usize, host: Option<&H>, work: impl Fn(Option<&H>) + S
 }
 
 /// How many threads translate (`jobs`, else every one of `logical`
-/// processors but one: Sherex AMD runs the preparation at normal priority,
+/// processors but one: Pixeladão runs the preparation at normal priority,
 /// and the one left is the room to use the PC meanwhile). With `pipelines`
 /// each also has the host driver compile, which commits memory of its own:
 /// at most 24 (an explicit `jobs` 1 to 24, as `LARP_PIPELINE_WORKERS`
@@ -892,7 +892,7 @@ impl Batcher {
 /// The bytes of shader containers [`prepare_shaders`] holds at once, about.
 const PREPARE_BATCH: usize = 256 << 20;
 
-/// Sherex AMD: `SCAN <done>/<total>` lines, the bytes of game files read
+/// Pixeladão: `SCAN <done>/<total>` lines, the bytes of game files read
 /// while the shaders are being looked for, at most one in each 1/500 of
 /// `total`, so the launcher's bar moves before the count is known.
 struct ScanReport {
@@ -925,7 +925,7 @@ impl ScanReport {
     }
 }
 
-/// Sherex AMD: what the last preparation learned of each game file, in
+/// Pixeladão: what the last preparation learned of each game file, in
 /// `prepare-index.tsv` beside the shader cache: its size, its time and how
 /// many shader containers it held. A file unchanged since that held none is
 /// not read again (most of the game's 48 GB are textures and sound).
@@ -962,7 +962,7 @@ fn modified_secs(meta: &std::fs::Metadata) -> u64 {
         .map_or(0, |d| d.as_secs())
 }
 
-/// Sherex AMD: folders under the game's that are not the game's: caches and logs, and a port
+/// Pixeladão: folders under the game's that are not the game's: caches and logs, and a port
 /// installed inside it (with its own `data\\7952987A`). One such port's cache held 19,000
 /// shader containers of its own, translated for nothing.
 fn foreign_dir(entry: &walkdir::DirEntry) -> bool {
@@ -973,7 +973,7 @@ fn foreign_dir(entry: &walkdir::DirEntry) -> bool {
             || entry.path().join("7952987A").is_dir())
 }
 
-/// Sherex AMD: the texture and map packs (`.ttpf`, 37 of the game's 46 GB read), which hold no
+/// Pixeladão: the texture and map packs (`.ttpf`, 37 of the game's 46 GB read), which hold no
 /// shader: on an RX 6600 PC a read of every file found the 25,985 containers in `shaders.rpf`,
 /// the executable and two DLLs, none in a pack. `LARP_PREPARE_ALL=1` reads them anyway.
 fn texture_pack(path: &Path) -> bool {
@@ -986,7 +986,7 @@ const READ_BUDGET: u64 = 3 << 30;
 /// Files read side by side, at most.
 const READERS: usize = 4;
 
-/// Sherex AMD: every shader container under `paths`, each once, written to
+/// Pixeladão: every shader container under `paths`, each once, written to
 /// `spool` as found (`u32` LE length, then the bytes), so the game files are
 /// read once (they were read twice: once to count, once to translate). The
 /// files are read by a few threads at once and `index` (see [`FileIndex`])
@@ -1107,14 +1107,14 @@ pub fn prepare_shaders(
     use std::io::Write as _;
 
     let paths = crate::default_paths(paths)?;
-    // Sherex AMD: no title in this process: the compile caps count the memory it would hold.
+    // Pixeladão: no title in this process: the compile caps count the memory it would hold.
     larp_gpu::pipeline::preparing();
     let cfg = larp_core::Config::load()?;
     let cache_dir = cfg.cache_subdir("shaders")?;
     larp_hle::modules::d3d12x::use_shader_cache(cache_dir.clone());
     shader_replace::open().map_err(anyhow::Error::msg)?;
     larp_hle::modules::d3d12x::prepare_host_for_cache();
-    // Sherex AMD 2.0.29: a fault of the driver's compiler on one program refuses it, not the whole run.
+    // Pixeladão 2.0.29: a fault of the driver's compiler on one program refuses it, not the whole run.
     larp_gpu::pipeline::guard_prepared_pipelines();
     let device = open_host(pipelines, Host::new)?.map(|h| (h, host::stub_ps()));
 
@@ -1127,7 +1127,7 @@ pub fn prepare_shaders(
     );
     let _ = std::io::stdout().flush();
 
-    // Sherex AMD: one read of the game files: the unique shader containers go to a
+    // Pixeladão: one read of the game files: the unique shader containers go to a
     // spool beside the cache, counted for accurate PROGRESS done/total lines, and are
     // translated from there.
     let spool = cache_dir.with_file_name("prepare-spool.bin");
@@ -1142,7 +1142,7 @@ pub fn prepare_shaders(
         return Ok(());
     }
 
-    // Sherex AMD 1.17: the package's list of pipelines (`LARP_PIPELINE_SEED`), merged into the
+    // Pixeladão 1.17: the package's list of pipelines (`LARP_PIPELINE_SEED`), merged into the
     // cache's before anything reads it; the shaders it names come from the game files below.
     if pipelines && let Some(seed) = std::env::var_os("LARP_PIPELINE_SEED").map(PathBuf::from).filter(|p| p.is_file()) {
         match larp_gpu::pipeline::seed_pipeline_list(&seed) {
@@ -1268,7 +1268,7 @@ pub fn prepare_shaders(
     );
     let _ = std::io::stdout().flush();
 
-    // Sherex AMD: then the game's own pipelines (a shader with its draw state: some 96,000 of
+    // Pixeladão: then the game's own pipelines (a shader with its draw state: some 96,000 of
     // them from the ~26,000 shaders), the ones earlier runs listed, made with their blobs written,
     // so the game's menu does not compile them all again ("Compiling pipelines ... / 96230").
     if pipelines {

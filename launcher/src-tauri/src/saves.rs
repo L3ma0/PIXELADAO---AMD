@@ -1,4 +1,4 @@
-//! Sherex AMD: the Save tab. Finds the game's saves anywhere on the PC (the
+//! Pixeladão: the Save tab. Finds the game's saves anywhere on the PC (the
 //! ports of every version kept them beside their own exe, under
 //! `data\7952987A\saves`), keeps copies in one local library and puts any of
 //! them in place of the current save, the current one going to the library

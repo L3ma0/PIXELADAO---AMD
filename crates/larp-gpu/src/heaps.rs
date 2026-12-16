@@ -91,7 +91,7 @@ pub(crate) enum Kind {
     /// System memory the CPU maps (write-back) and shaders read and write
     /// (`Host::shared_buffer`'s).
     Shared = 3,
-    /// Sherex AMD (from clancy-larp 1.7.x): the card's memory, for the
+    /// Pixeladão (from clancy-larp 1.7.x): the card's memory, for the
     /// tiles of reserved buffers (`crate::sparse`) that are not ray
     /// tracing's fixed chunks (those go to [`Kind::CardTilesFixed`]): streamed
     /// geometry. They live long, so in heaps of their own they no longer pin
@@ -103,7 +103,7 @@ pub(crate) enum Kind {
     /// of [`FIXED_TILE_HEAP`] apart from the buffers a frame makes (LarpCity
     /// #5692). Chosen by [`tiles`] only ([`fixed_kind`]).
     CardTilesFixed = 5,
-    /// Sherex AMD (VIctory 8 GB, rtheaps): the card's memory, for ray tracing's
+    /// Pixeladão (VIctory 8 GB, rtheaps): the card's memory, for ray tracing's
     /// buffers (`crate::rt`: the title's structure memory, made whole on AMD,
     /// the host's structures, scratch, inputs, instance arrays), in heaps of
     /// their own of [`rt_heap_bytes`] ([`rt_kind`]).
@@ -140,7 +140,7 @@ fn heap_size() -> u64 {
     *SIZE.get_or_init(|| heap_size_for(host.adapter_memory()))
 }
 
-/// Sherex AMD (VIctory 8 GB, rtheaps): a size in MiB from `var` (8 to 128), else `default`,
+/// Pixeladão (VIctory 8 GB, rtheaps): a size in MiB from `var` (8 to 128), else `default`,
 /// said once in the log as `what`.
 fn sized(var: &str, default: u64, what: &str) -> u64 {
     let mb = std::env::var(var)
@@ -152,7 +152,7 @@ fn sized(var: &str, default: u64, what: &str) -> u64 {
     mb << 20
 }
 
-/// Sherex AMD (VIctory 8 GB, rtheaps): the size of a heap of [`Kind::CardRt`], `LARP_RT_HEAP_MB`,
+/// Pixeladão (VIctory 8 GB, rtheaps): the size of a heap of [`Kind::CardRt`], `LARP_RT_HEAP_MB`,
 /// default 16. Ray tracing's buffers live long and go in bursts (the title frees a region's
 /// structures together): in the 128 MiB heaps shared with the buffers a frame makes, what they
 /// left was holes in heaps that something else still held, never a heap emptied (RX 6600,
@@ -165,7 +165,7 @@ fn rt_heap_bytes() -> u64 {
     *BYTES
 }
 
-/// Sherex AMD (VIctory 8 GB, rtheaps): the size of a heap of [`Kind::CardTiles`] (streamed
+/// Pixeladão (VIctory 8 GB, rtheaps): the size of a heap of [`Kind::CardTiles`] (streamed
 /// geometry's 4 MiB chunks), `LARP_TILE_HEAP_MB`, default 32 (10-12 heaps of 128 MiB held 21-246
 /// MB free; 39-41 of 32 MiB, 13-146).
 fn tile_heap_bytes() -> u64 {
@@ -174,7 +174,7 @@ fn tile_heap_bytes() -> u64 {
     *BYTES
 }
 
-/// Sherex AMD (VIctory 8 GB, rtheaps): the size of a heap of [`Kind::Card`], `LARP_CARD_HEAP_MB`,
+/// Pixeladão (VIctory 8 GB, rtheaps): the size of a heap of [`Kind::Card`], `LARP_CARD_HEAP_MB`,
 /// default 32 (VODKA 0.6.0: 64 under 10 GB). After the world loaded, 3-4 heaps of 128 MiB held
 /// 344-481 MB free for the whole run: a few long-lived pieces in each kept every one from
 /// emptying (RX 6600); in heaps of 32 MiB, 2 heaps with 20 MB free.
@@ -184,7 +184,7 @@ fn card_heap_bytes() -> u64 {
     *BYTES
 }
 
-/// The size of a new heap of `kind`: [`FIXED_TILE_HEAP`] for tiles that never move, the Sherex
+/// The size of a new heap of `kind`: [`FIXED_TILE_HEAP`] for tiles that never move, the Pixeladão
 /// sizes for the card's others, else [`heap_size`].
 fn heap_size_of(kind: Kind) -> u64 {
     match kind {
@@ -216,7 +216,7 @@ pub(crate) fn tiles_kind() -> Kind {
     if *OWN { Kind::CardTiles } else { Kind::Card }
 }
 
-/// Sherex AMD (VIctory 8 GB, rtheaps): the kind of heap ray tracing's buffers go in:
+/// Pixeladão (VIctory 8 GB, rtheaps): the kind of heap ray tracing's buffers go in:
 /// [`Kind::CardRt`], or [`Kind::Card`] (as before) with `LARP_RT_HEAPS=0`.
 pub(crate) fn rt_kind() -> Kind {
     static OWN: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| {
@@ -340,7 +340,7 @@ fn trim_upload(empty: usize, since: Option<u64>, now: u64, pressure: bool) -> bo
     pressure || (empty > 2 && since.is_some_and(|t| now.saturating_sub(t) >= UPLOAD_IDLE_MS))
 }
 
-/// Sherex AMD 1.17: the PC's read-back and shared heaps each kept one empty spare for the run
+/// Pixeladão 1.17: the PC's read-back and shared heaps each kept one empty spare for the run
 /// (64 MiB each on an 8 GB card: part of the ~300 MB "free in the layer's heaps" in the PC's memory
 /// that the 13/12 benchmark held to its end, counted in the card's shared memory). A spare empty
 /// for [`UPLOAD_IDLE_MS`] goes, one a second; a later need makes a heap again.
@@ -399,7 +399,7 @@ fn retire_uploads(heaps: Vec<Heap>) {
     retire_uploads_of(Kind::Upload, heaps);
 }
 
-/// As [`retire_uploads`], for heaps of `kind` (Sherex AMD 1.17: the PC's other kinds too).
+/// As [`retire_uploads`], for heaps of `kind` (Pixeladão 1.17: the PC's other kinds too).
 fn retire_uploads_of(kind: Kind, heaps: Vec<Heap>) {
     use std::sync::{OnceLock, mpsc};
     static REAPER: OnceLock<Option<mpsc::SyncSender<(Kind, Vec<Heap>)>>> = OnceLock::new();
@@ -594,8 +594,8 @@ fn put_back(kind: Kind, heap: usize, mut at: u64, mut len: u64) {
         if !h.empty() {
             return;
         }
-        // Sherex AMD (rtheaps): every card kind of ours ages its empty heaps; VODKA 0.6.1: upload heaps kept too;
-        // Sherex AMD 1.17: the PC's read-back and shared ones too, for [`trim_idle_pc_spares`].
+        // Pixeladão (rtheaps): every card kind of ours ages its empty heaps; VODKA 0.6.1: upload heaps kept too;
+        // Pixeladão 1.17: the PC's read-back and shared ones too, for [`trim_idle_pc_spares`].
         h.empty_since = Some(crate::host::now_ms());
         if retain && pool.heaps.iter().flatten().filter(|h| h.empty()).count() <= UPLOAD_LIMIT {
             return;
@@ -619,7 +619,7 @@ fn release(kind: Kind, released: Option<Heap>) {
 }
 
 fn spare_idle(empty_since: Option<u64>, now: u64) -> bool {
-    // Sherex AMD 2.0.32: in a long session the smoother shortens the wait
+    // Pixeladão 2.0.32: in a long session the smoother shortens the wait
     // (`crate::smoother`); it never lengthens it.
     let idle_ms = crate::smoother::idle_ms(SPARE_IDLE_MS);
     empty_since.is_some_and(|since| now.saturating_sub(since) >= idle_ms)
@@ -629,7 +629,7 @@ fn spare_idle(empty_since: Option<u64>, now: u64) -> bool {
 /// The pool lock covers the age check and removal, so a racing allocation
 /// either gets the heap and clears its age or searches for another one.
 pub(crate) fn trim_idle_card_spare() {
-    // Sherex AMD 2.0.32: a long session lets its empty card heaps go one at a
+    // Pixeladão 2.0.32: a long session lets its empty card heaps go one at a
     // time, and only while the card is not comfortable, instead of waiting for
     // the card to be past its target *and* the budget tight (`crate::smoother`).
     // The report: the memory went in specific moments, not as it was no longer
@@ -703,7 +703,7 @@ mod tests {
         assert!(matches!(Kind::CardTilesFixed.place(), crate::hostmem::Place::Card));
         assert_eq!(Kind::CardRt as usize, KINDS - 1);
         assert_eq!(heap_size_of(Kind::CardTilesFixed), FIXED_TILE_HEAP);
-        // Sherex AMD (rtheaps): the card's buffers in heaps of their own size.
+        // Pixeladão (rtheaps): the card's buffers in heaps of their own size.
         assert_eq!(heap_size_of(Kind::Card), card_heap_bytes());
         // (LarpCity PR #5691: HEAP on a large card, SMALL_CARD_HEAP under 10 GiB.)
         assert!(heap_size() == HEAP || heap_size() == SMALL_CARD_HEAP);
@@ -713,7 +713,7 @@ mod tests {
         assert!(FIXED_TILE_HEAP >= 4 * (1 << 20));
         assert_eq!(fixed_kind(Kind::Card, crate::hostmem::Pool::RayTracing, 1 << 20), Kind::CardTilesFixed);
         assert_eq!(fixed_kind(Kind::Card, crate::hostmem::Pool::RayTracing, 64 << 10), Kind::CardTilesFixed);
-        // Sherex AMD: asked of the tiles' own heaps, ray tracing's fixed chunks still go to theirs.
+        // Pixeladão: asked of the tiles' own heaps, ray tracing's fixed chunks still go to theirs.
         assert_eq!(fixed_kind(Kind::CardTiles, crate::hostmem::Pool::RayTracing, 1 << 20), Kind::CardTilesFixed);
         assert_eq!(fixed_kind(Kind::CardTiles, crate::hostmem::Pool::Geometry, 4 << 20), Kind::CardTiles);
         // Geometry's chunks keep the card's buffer heaps (they are not fixed upstream either),
@@ -928,7 +928,7 @@ pub(crate) fn tiles(device: &ID3D12Device, kind: Kind, pool: crate::hostmem::Poo
 /// rest as asked.
 fn fixed_kind(kind: Kind, pool: crate::hostmem::Pool, len: u64) -> Kind {
     match kind {
-        // Sherex AMD: its tiles are asked of [`Kind::CardTiles`] (`tiles_kind`).
+        // Pixeladão: its tiles are asked of [`Kind::CardTiles`] (`tiles_kind`).
         Kind::Card | Kind::CardTiles if matches!(pool, crate::hostmem::Pool::RayTracing) && len <= FIXED_TILE_HEAP => {
             Kind::CardTilesFixed
         }
@@ -936,9 +936,9 @@ fn fixed_kind(kind: Kind, pool: crate::hostmem::Pool, len: u64) -> Kind {
     }
 }
 
-/// Sherex AMD (VIctory 8 GB, rtheaps): every 10 s, the card's heaps of ours by kind and their free
+/// Pixeladão (VIctory 8 GB, rtheaps): every 10 s, the card's heaps of ours by kind and their free
 /// space, for the log (what the card's line counts as "free in the layer's heaps there").
-/// Sherex AMD 2.0.29: the heaps of the card's kinds (buffers, streamed geometry's tiles, ray
+/// Pixeladão 2.0.29: the heaps of the card's kinds (buffers, streamed geometry's tiles, ray
 /// tracing's), with their sizes, for `crate::recover` to make resident again. Taken under the pool
 /// lock and let go of at once; a heap released meanwhile stays alive in the list until it is dropped.
 pub(crate) fn card_heaps() -> Vec<(ID3D12Heap, u64)> {

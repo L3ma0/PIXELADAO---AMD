@@ -4,7 +4,7 @@
 //! by `/`. [`glyph`] smooths them to ten by eighteen (Scale2x), which
 //! rounds the diagonals.
 //!
-//! Sherex AMD: and the accented letters Portuguese writes ([`ACCENTED`]), for
+//! Pixeladão: and the accented letters Portuguese writes ([`ACCENTED`]), for
 //! the settings menu in Portuguese (`larp_hle` `settings::pt`): the accent in
 //! the two rows above a small letter; a capital is drawn five rows high under
 //! its accent.
@@ -108,7 +108,7 @@ const GLYPHS: [&str; 95] = [
     "...../...../.#.../#.#.#/...#./...../...../...../.....", // ~
 ];
 
-/// Sherex AMD: the accented letters of Portuguese, as [`GLYPHS`] draws.
+/// Pixeladão: the accented letters of Portuguese, as [`GLYPHS`] draws.
 const ACCENTED: [(char, &str); 30] = [
     ('á', "...#./..#../.###./....#/.####/#...#/.####/...../....."),
     ('à', ".#.../..#../.###./....#/.####/#...#/.####/...../....."),

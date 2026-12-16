@@ -52,9 +52,9 @@ fn build_id() {
     println!("cargo:rustc-env=VODKA_BUILD_ID={}", id.as_deref().unwrap_or("dev"));
 }
 
-/// Sherex AMD: the larp AMD channel's replacement shaders (`shaders/replace-amd/`, from larp
+/// Pixeladão: the larp AMD channel's replacement shaders (`shaders/replace-amd/`, from larp
 /// 1.2.3-amd.2 + port-gellhorn), compiled for an AMD card's view heap of 2,097,152 descriptors
-/// into `target/shader-replace-amd-wide/` (what `LARP_SHADER_REPLACE` names in `jogar-sherex-amd.cmd`).
+/// into `target/shader-replace-amd-wide/` (what `LARP_SHADER_REPLACE` names in `JOGAR-PIXELADAO.cmd`).
 ///
 /// A replacement shader that includes `view_heap_layout.hlsli` finds the heap's null slot and its
 /// reserved slots from `LARP_VIEW_HEAP_SIZE`, fixed when it is compiled. VODKA's engine makes the

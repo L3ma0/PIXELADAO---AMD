@@ -152,7 +152,7 @@ enum Command {
     PrepareShaders {
         paths: Vec<PathBuf>,
         /// Also warm host D3D12 pipelines for each translated shader.
-        /// (Sherex AMD: the launcher's preparation, `translate.rs` of the Sherex; VODKA 0.7.0's
+        /// (Pixeladão: the launcher's preparation, `translate.rs` of the Pixeladão; VODKA 0.7.0's
         /// Full/Balanced/Fast modes are not taken.)
         #[arg(long)]
         pipelines: bool,

@@ -43,10 +43,10 @@ struct Status {
     message: String,
     done: Option<u64>,
     total: Option<u64>,
-    /// Sherex AMD: bytes of game files read while the shaders are looked for (`SCAN`).
+    /// Pixeladão: bytes of game files read while the shaders are looked for (`SCAN`).
     scanned: Option<u64>,
     scan_total: Option<u64>,
-    /// Sherex AMD: the game's pipelines made after the shaders (`PIPELINES`).
+    /// Pixeladão: the game's pipelines made after the shaders (`PIPELINES`).
     pipelines: Option<u64>,
     pipelines_total: Option<u64>,
     failed: bool,
@@ -234,7 +234,7 @@ fn overlay_theme_env(theme: &config::Theme) -> String {
     parts.join(";")
 }
 
-/// Sherex AMD: what the prepared shaders depend on: this launcher, vodka.exe, the AMD replacement
+/// Pixeladão: what the prepared shaders depend on: this launcher, vodka.exe, the AMD replacement
 /// shaders, the game's executable and the card's driver (the pipelines are the driver's). When
 /// any of them changes, Play prepares the shaders again before the game starts (the translated
 /// shaders still in the cache make that run short).
@@ -274,24 +274,24 @@ fn shaders_key(config: &Config, root: &Path) -> String {
     )
 }
 
-/// Sherex AMD 1.17: the NVIDIA core, beside `vodka.exe` in the package: the Sherex engine built with
+/// Pixeladão 1.17: the NVIDIA core, beside `vodka.exe` in the package: the Pixeladão engine built with
 /// VODKA's own shader translator (the one made for NVIDIA cards), and VODKA's replacement shaders.
 pub(crate) const NVIDIA_EXE: &str = "vodka-nvidia.exe";
 pub(crate) const NVIDIA_SHADERS: &str = "shader-replace-nvidia";
 
-/// Sherex AMD 1.17: whether this PC runs the NVIDIA core: an NVIDIA card, and the package has it.
+/// Pixeladão 1.17: whether this PC runs the NVIDIA core: an NVIDIA card, and the package has it.
 /// Every other card (AMD) runs `vodka.exe` with the larp AMD channel's translator, as before.
 fn nvidia_core(root: &Path) -> bool {
     root.join(NVIDIA_EXE).is_file()
         && crate::hardware::detect().gpu.as_deref().is_some_and(|g| g.to_ascii_lowercase().contains("nvidia"))
 }
 
-/// Sherex AMD 1.17: the engine this PC runs (see [`nvidia_core`]).
+/// Pixeladão 1.17: the engine this PC runs (see [`nvidia_core`]).
 fn core_exe(config: &Config, root: &Path) -> PathBuf {
     if nvidia_core(root) { root.join(NVIDIA_EXE) } else { config.paths.larp_exe.clone() }
 }
 
-/// Sherex AMD 1.17: the replacement shaders of the core this PC runs. AMD: the folder set in
+/// Pixeladão 1.17: the replacement shaders of the core this PC runs. AMD: the folder set in
 /// Settings while it exists, else `shader-replace-amd-wide` beside vodka.exe (the larp AMD ones,
 /// built for AMD's 2,097,152-view heap). NVIDIA: `shader-replace-nvidia` (VODKA's, built for
 /// NVIDIA's heap; the AMD ones there would be the wrong heap the other way round).
@@ -300,17 +300,24 @@ fn shader_dir(config: &Config, root: &Path) -> Option<PathBuf> {
         let dir = root.join(NVIDIA_SHADERS);
         return dir.is_dir().then_some(dir);
     }
-    [config.paths.shader_replace.clone(), root.join("shader-replace-amd-wide")]
+    let mut candidates = vec![config.paths.shader_replace.clone(), root.join("shader-replace-amd-wide")];
+    // A source checkout keeps the compiled AMD shader pack under target/; the release packager
+    // copies that directory beside vodka.exe. Keep the source-tree fallback dev-only so portable
+    // installs continue to use their bundled, version-matched shaders.
+    if root.join(".larp-root").is_file() {
+        candidates.push(root.join("target").join("shader-replace-amd-wide"));
+    }
+    candidates
         .into_iter()
         .find(|path| !path.as_os_str().is_empty() && path.is_dir())
 }
 
-/// Sherex AMD: the file that records the last finished preparation's [`shaders_key`].
+/// Pixeladão: the file that records the last finished preparation's [`shaders_key`].
 fn shaders_mark(config: &Config) -> PathBuf {
     config.paths.cache_dir.join("shaders").join("sherex-prepared.txt")
 }
 
-/// Sherex AMD: whether the shaders were prepared, to the end, for this install, game and driver.
+/// Pixeladão: whether the shaders were prepared, to the end, for this install, game and driver.
 pub fn shaders_prepared(config: &Config) -> bool {
     let Ok(root) = runtime_dir(&config.paths.larp_exe) else { return false };
     if config.paths.cache_dir.as_os_str().is_empty() {
@@ -371,7 +378,7 @@ const MANAGED_LARP_ENV_KEYS: &[&str] = &[
     "LARP_PROMPTS",
 ];
 
-/// Sherex AMD: the `LARP_*` variables `sherex_amd_env` sets on every launch (the configuration
+/// Pixeladão: the `LARP_*` variables `sherex_amd_env` sets on every launch (the configuration
 /// tested on AMD). They are the launcher's: an older value in its own environment never reaches
 /// a launch.
 const SHEREX_LARP_ENV_KEYS: &[&str] = &[
@@ -397,7 +404,7 @@ const SHEREX_LARP_ENV_KEYS: &[&str] = &[
     "LARP_DSTORAGE_RAM_MB",
     "LARP_VRAM_RESERVE_PCT",
     "LARP_AUTO_TEXTURES",
-    // Sherex AMD 2.1.28: the new engine paths, each an option of the launcher's.
+    // Pixeladão 2.1.28: the new engine paths, each an option of the launcher's.
     "LARP_ALIAS_WRITTEN_APART",
     "LARP_VRAM_RECOVER",
     "LARP_SMOOTHER",
@@ -418,7 +425,7 @@ fn is_managed_larp_env(upper_name: &str) -> bool {
             .any(|key| key.eq_ignore_ascii_case(upper_name))
 }
 
-/// Sherex AMD: the language the launcher shows (`pt` or `en`), as the settings menu over the
+/// Pixeladão: the language the launcher shows (`pt` or `en`), as the settings menu over the
 /// game takes it (`LARP_MENU_LANG`).
 fn menu_lang(lang: &str) -> Option<&'static str> {
     let lang = lang.trim().to_ascii_lowercase();
@@ -456,7 +463,7 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
     if kind == Kind::Profile {
         return Ok(child);
     }
-    // Sherex AMD: the preparation runs at normal priority, as fast as the PC goes; the room
+    // Pixeladão: the preparation runs at normal priority, as fast as the PC goes; the room
     // left to use the PC meanwhile is in its thread count (`translate::worker_threads`: one
     // logical processor always free, and the driver's compiles capped).
     #[cfg(windows)]
@@ -473,19 +480,19 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
     child
         .env("LARP_GAME_DIR", &paths.game_dir)
         .env("LARP_CACHE_DIR", &paths.cache_dir);
-    // Sherex AMD: only the larp AMD replacement shaders built for AMD's 2,097,152-view heap (the
+    // Pixeladão: only the larp AMD replacement shaders built for AMD's 2,097,152-view heap (the
     // fix for the hang on entering the world). The folder set in Settings wins while it exists;
     // otherwise the one beside vodka.exe, so the install can be moved. VODKA's own (NVIDIA)
     // replacements and the source tree are never used: on AMD they hung the card.
     let Some(dir) = shader_dir(config, root) else {
         let wanted = if nvidia_core(root) { NVIDIA_SHADERS } else { "shader-replace-amd-wide" };
         anyhow::bail!(
-            "Falta a pasta '{wanted}' ao lado do vodka.exe ({}). Extraia o pacote do Sherex AMD inteiro numa pasta.",
+            "Falta a pasta '{wanted}' ao lado do vodka.exe ({}). Extraia o pacote do Pixeladão inteiro numa pasta.",
             root.join(wanted).display()
         );
     };
     child.env("LARP_SHADER_REPLACE", dir);
-    // Sherex AMD: the preparation gets every variable the game gets (below), so the warm pipeline
+    // Pixeladão: the preparation gets every variable the game gets (below), so the warm pipeline
     // manifest it writes has the game's identity: the game then passes over what the preparation
     // made instead of describing ~100,000 pipelines again in the menu (and the next preparation
     // passes over what the game made).
@@ -543,7 +550,7 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
 
     let launch = &config.launch;
     let saved_settings = crate::settings::load(&paths.data_dir).unwrap_or_default();
-    // Sherex AMD 2.0.29: Series S has no Native (DLAA) upscaler mode: the title stops at its start
+    // Pixeladão 2.0.29: Series S has no Native (DLAA) upscaler mode: the title stops at its start
     // (0x80000003 at +0x2219650; 10 games in the players' logs of 13-14/12, the same player again and
     // again). The F10 setting goes to Quality before the game reads it, instead of the crash.
     let saved_settings = if launch.console == "series-s"
@@ -568,7 +575,7 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
     } else {
         None
     };
-    // Sherex AMD 2.1.28: on a card without Streamline (AMD), "MFG Unlocker" is XeSS frame generation
+    // Pixeladão 2.1.28: on a card without Streamline (AMD), "MFG Unlocker" is XeSS frame generation
     // beyond 2x: the unlocker's XeMFG standalone (experimental there) takes the swap chain over and
     // generates up to 6x from the upscaler's inputs. It wants the engine's own frame generation off,
     // and Intel's XeSS FG runtime (the same `libxess_fg.dll` / `libxell.dll` as `xess\`, XeSS SDK
@@ -631,7 +638,7 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
     }
 
     child
-        // Sherex AMD: "Desativar ray tracing" traces against an empty structure (no BVH builds, no
+        // Pixeladão: "Desativar ray tracing" traces against an empty structure (no BVH builds, no
         // structure memory on the card: 600-960 MB on 8 GB).
         .env("LARP_RT", if launch.rt_off { "off" } else { "hardware" })
         .env(
@@ -676,19 +683,19 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
     if let Some(cap) = launch.dstorage_cache_gb {
         child.env("LARP_DSTORAGE_CACHE_GB", cap.to_string());
     }
-    // Sherex AMD 1.16.28: the button prompts ("auto" leaves the engine's own choice).
+    // Pixeladão 1.16.28: the button prompts ("auto" leaves the engine's own choice).
     if let Some(style) = prompts_style(&launch.prompts) {
         child.env("LARP_PROMPTS", style);
     }
-    // Sherex AMD 1.17: how a PlayStation pad comes in ("auto" leaves the engine's own choice).
+    // Pixeladão 1.17: how a PlayStation pad comes in ("auto" leaves the engine's own choice).
     if let Some(mode) = ps_pad_mode(&launch.ps_pad) {
         child.env("LARP_DUALSENSE", mode);
     }
-    // Sherex AMD 2.0: the detail governor ("auto": on for a card of 8 GB or less).
+    // Pixeladão 2.0: the detail governor ("auto": on for a card of 8 GB or less).
     if governor_on(&launch.detail_governor, crate::hardware::detect().vram()) {
         child.env("LARP_DETAIL_GOVERNOR", "1");
     }
-    // Sherex AMD 1.17: "Segurar a VRAM": the streamed pool's limiter.
+    // Pixeladão 1.17: "Segurar a VRAM": the streamed pool's limiter.
     if let Some(mode) = vram_hold_mode(&launch.vram_hold, crate::hardware::detect().vram()) {
         child.env("LARP_POOL_LIMIT", mode);
         if let Some(mb) = launch.vram_hold_mb.filter(|mb| *mb >= 1024) {
@@ -720,18 +727,18 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
     Ok(child)
 }
 
-/// Sherex AMD: a card with less than 10 GB of its own memory (unknown: taken for one).
+/// Pixeladão: a card with less than 10 GB of its own memory (unknown: taken for one).
 fn small_card(vram: usize) -> bool {
     vram == 0 || vram < 10 << 30
 }
 
-/// Sherex AMD: the stream budget: the one chosen, else 2800 MB on a card under 10 GB (the
+/// Pixeladão: the stream budget: the one chosen, else 2800 MB on a card under 10 GB (the
 /// engine's automatic one filled an 8 GB card to 8.1-8.8 GB on a 6.9 GB budget; 1.16.28: 2500 left
 /// the title thinning its own textures, 3200 overflowed in Vice City; 2800 measured best on an
 /// RX 6600, 12/12 tests 23-30), else automatic.
 fn stream_budget(chosen: Option<u64>, vram: usize) -> Option<u64> {
     const GIB: usize = 1 << 30;
-    // Sherex AMD 1.17: a 4 GB card (RX 6500 XT, x4 PCIe link) had the 8 GB card's 2800: what
+    // Pixeladão 1.17: a 4 GB card (RX 6500 XT, x4 PCIe link) had the 8 GB card's 2800: what
     // spills from such a card crosses a narrow link and stalls everything; 6 GB cards in between.
     chosen.or_else(|| match vram {
         v if v != 0 && v < 5 * GIB => Some(1200),
@@ -741,19 +748,19 @@ fn stream_budget(chosen: Option<u64>, vram: usize) -> Option<u64> {
     })
 }
 
-/// Sherex AMD 1.17: whether a card is a 4-6 GB one (RX 6500 XT, RX 5500 XT 4 GB, GTX 1650...),
+/// Pixeladão 1.17: whether a card is a 4-6 GB one (RX 6500 XT, RX 5500 XT 4 GB, GTX 1650...),
 /// where the lightest paths win over the picture.
 fn tiny_card(vram: usize) -> bool {
     vram != 0 && vram < 6 << 30
 }
 
-/// Sherex AMD 1.17: the FSR the AMD core asks for: 4.1.2, but 3.1 on a 4-6 GB card, where FSR 4's
+/// Pixeladão 1.17: the FSR the AMD core asks for: 4.1.2, but 3.1 on a 4-6 GB card, where FSR 4's
 /// network costs a weak card milliseconds and memory it has not got.
 fn fsr_version(vram: usize) -> &'static str {
     if tiny_card(vram) { "3" } else { "4" }
 }
 
-/// Sherex AMD 1.16.28: the card budget: the one chosen, else 6500 MB on an 8 GB card (DXGI gives
+/// Pixeladão 1.16.28: the card budget: the one chosen, else 6500 MB on an 8 GB card (DXGI gives
 /// 7-9 GiB; the system's own budget there is ~6.9-7.0 GB, so the layer keeps a margin for OBS, the
 /// desktop and the driver; RX 6600, 12/12 tests 16-30), else the system's.
 fn card_budget(chosen: Option<u64>, vram: usize) -> Option<u64> {
@@ -761,7 +768,7 @@ fn card_budget(chosen: Option<u64>, vram: usize) -> Option<u64> {
     chosen.or_else(|| (7 * GIB..9 * GIB).contains(&vram).then_some(6500))
 }
 
-/// Sherex AMD 1.16.28: `LARP_PROMPTS` for the launcher's choice, `None` for the engine's own.
+/// Pixeladão 1.16.28: `LARP_PROMPTS` for the launcher's choice, `None` for the engine's own.
 fn prompts_style(choice: &str) -> Option<&'static str> {
     match choice.trim().to_ascii_lowercase().as_str() {
         "playstation" | "ps" => Some("playstation"),
@@ -771,7 +778,7 @@ fn prompts_style(choice: &str) -> Option<&'static str> {
     }
 }
 
-/// Sherex AMD 1.17: `LARP_DUALSENSE` for the launcher's PlayStation pad choice (the engine's
+/// Pixeladão 1.17: `LARP_DUALSENSE` for the launcher's PlayStation pad choice (the engine's
 /// `playstation::parse_dualsense_mode`: "native" reads Sony pads only straight, "0" not at all),
 /// `None` for the engine's own (auto).
 fn ps_pad_mode(choice: &str) -> Option<&'static str> {
@@ -782,11 +789,11 @@ fn ps_pad_mode(choice: &str) -> Option<&'static str> {
     }
 }
 
-/// Sherex AMD 1.17: the package's list of the game's pipelines (records of runs of ours: the title's
+/// Pixeladão 1.17: the package's list of the game's pipelines (records of runs of ours: the title's
 /// descriptions and its shaders' hashes, no shader), beside vodka.exe.
 pub(crate) const PIPELINE_SEED: &str = "pipeline-list/created-pipelines.bin";
 
-/// Sherex AMD 1.17: `LARP_POOL_LIMIT` for the launcher's "Segurar a VRAM" (the engine's
+/// Pixeladão 1.17: `LARP_POOL_LIMIT` for the launcher's "Segurar a VRAM" (the engine's
 /// `pager::parse_pool_limit`): "auto" makes room in the cutscenes on a card of 8 GB or less (an
 /// 8 GB card reports 7.8-8 GiB; a 10 GB one 9.98, so the line is at 9) and on an unknown one,
 /// never holding (test 41, 13/12: a hold in the cutscenes had the title cut them short); `None`
@@ -797,13 +804,13 @@ fn vram_hold_mode(choice: &str, vram: usize) -> Option<&'static str> {
         "scenes" => Some("cenas"),
         "game" => Some("1"),
         "total" => Some("total"),
-        // Sherex AMD 2.0: "auto" holds in the game too on a card of 8 GB or less (the hospital
+        // Pixeladão 2.0: "auto" holds in the game too on a card of 8 GB or less (the hospital
         // tests 47-55, 13/12: held 384 MB under the budget, scenes with a bounded allowance).
         _ => (vram == 0 || vram < 9 << 30).then_some("1"),
     }
 }
 
-/// Sherex AMD 2.0: whether the detail governor runs: "on", "off", or "auto" (on for a card of
+/// Pixeladão 2.0: whether the detail governor runs: "on", "off", or "auto" (on for a card of
 /// 8 GB or less: an 8 GB card reports 7.8-8 GiB, a 10 GB one 9.98; and on an unknown one).
 fn governor_on(choice: &str, vram: usize) -> bool {
     match choice.trim().to_ascii_lowercase().as_str() {
@@ -813,7 +820,7 @@ fn governor_on(choice: &str, vram: usize) -> bool {
     }
 }
 
-/// Sherex AMD 1.16.28: the disk readers the engine uses (`LARP_DSTORAGE_WORKERS`): half the
+/// Pixeladão 1.16.28: the disk readers the engine uses (`LARP_DSTORAGE_WORKERS`): half the
 /// logical processors, 2 to 8. VODKA 0.6.2 left 2 on a 6-core/12-thread CPU, which could not
 /// keep up driving fast (blurry textures, the game holding the player until the area loaded);
 /// 6 there measured best on a Ryzen 5 5600G (12/12 tests 25-31: 4 and 6 better than 2, the CPU
@@ -822,7 +829,7 @@ fn dstorage_workers(logical: usize) -> usize {
     (logical / 2).clamp(2, 8)
 }
 
-/// Sherex AMD: the ray-traced options at their lowest, with "Desativar ray tracing".
+/// Pixeladão: the ray-traced options at their lowest, with "Desativar ray tracing".
 const RT_OFF_SETTINGS: &[(&str, &str)] = &[
     ("rt_directional_shadows", "low"),
     ("rt_local_shadows", "low"),
@@ -842,7 +849,7 @@ fn rt_back_value(key: &str) -> &'static str {
     }
 }
 
-/// Sherex AMD: before the game starts, the recommended preset (`crate::presets`) for unset options and
+/// Pixeladão: before the game starts, the recommended preset (`crate::presets`) for unset options and
 /// [`RT_OFF_SETTINGS`] with ray tracing off, in the title's settings.ini.
 fn apply_sherex_settings(data_dir: &Path, launch: &config::LaunchOptions) {
     let saved = crate::settings::load(data_dir).unwrap_or_default();
@@ -895,8 +902,8 @@ fn apply_sherex_settings(data_dir: &Path, launch: &config::LaunchOptions) {
     }
 }
 
-/// Sherex AMD: `LARP_KEPT_MIPS_MB` for a card of `vram` bytes (unknown: as on 8 GB).
-/// Sherex AMD 1.17: whether the alias pool's common-byte overlap limit goes off: on a small card
+/// Pixeladão: `LARP_KEPT_MIPS_MB` for a card of `vram` bytes (unknown: as on 8 GB).
+/// Pixeladão 1.17: whether the alias pool's common-byte overlap limit goes off: on a small card
 /// unless "Corrigir brilhos" keeps it, and with "Economia de VRAM" only below 12 GB. 13/12: players
 /// with an RX 9070 had coloured blotches and square blocks when the picture changed (the pause menu
 /// too, with no generated frame): the saver had turned the limit off on a 16 GB card, which has
@@ -906,7 +913,7 @@ fn alias_limit_off(vram: usize, water_fix: bool, vram_saver: bool) -> bool {
     (small_card(vram) && !water_fix) || (vram_saver && !big)
 }
 
-/// Sherex AMD 1.17: by the card's size, up from one figure for every card of 8 GB and more: the
+/// Pixeladão 1.17: by the card's size, up from one figure for every card of 8 GB and more: the
 /// textures the title let go and the engine keeps on the card to give back when they are asked
 /// again (no read from the disk, no coarse texture while it comes). The engine's own ceiling is
 /// 512 MB; 256 held a 16 GB card to an eighth of its room.
@@ -921,7 +928,7 @@ fn kept_mips_mb(vram: usize) -> &'static str {
     }
 }
 
-/// Sherex AMD: the configuration tested on an RX 6600 (the Sherex AMD 0.28 launcher's), plus the
+/// Pixeladão: the configuration tested on an RX 6600 (the Pixeladão 0.28 launcher's), plus the
 /// launcher's switches for VODKA 0.5.0's new engine paths and the controller.
 fn sherex_amd_env(child: &mut Command, launch: &config::LaunchOptions, nvidia: bool) {
     let card = crate::hardware::detect().vram();
@@ -931,10 +938,10 @@ fn sherex_amd_env(child: &mut Command, launch: &config::LaunchOptions, nvidia: b
         child.env("LARP_FSR_VERSION", fsr_version(card));
     }
     child
-        // Sherex AMD 1.17: the engine's own mod loader loads Kerosene from `mods\` while Lafy Music's VISE
+        // Pixeladão 1.17: the engine's own mod loader loads Kerosene from `mods\` while Lafy Music's VISE
         // has `xinput1_4.dll` ([`sync_kerosene_with`]).
         .env("LARP_NO_MODS", if launch.kerosene && launch.lafy_music { "0" } else { "1" })
-        // Sherex AMD: the kept mip textures (a cache on the card): 256 MB tested on 8 GB, 128 MB
+        // Pixeladão: the kept mip textures (a cache on the card): 256 MB tested on 8 GB, 128 MB
         // under 7 GB (6 GB cards), where every MB of the card's memory counts.
         .env("LARP_KEPT_MIPS_MB", kept_mips_mb(crate::hardware::detect().vram()))
         // The card's memory by pool in the log every 10 s: what fills an 8 GB card, seen in
@@ -947,7 +954,7 @@ fn sherex_amd_env(child: &mut Command, launch: &config::LaunchOptions, nvidia: b
         .env("LARP_ASYNC_COMPUTE", if launch.async_compute { "1" } else { "0" })
         .env("LARP_DEFER_LISTS", if launch.defer_lists { "1" } else { "0" })
         .env("LARP_MNK", if launch.keyboard_mouse { "1" } else { "0" })
-        // Sherex AMD 2.1.28: what is new in the engine, each an option ([`config::LaunchOptions`]).
+        // Pixeladão 2.1.28: what is new in the engine, each an option ([`config::LaunchOptions`]).
         .env("LARP_ALIAS_WRITTEN_APART", if launch.alias_written_apart { "1" } else { "0" })
         .env("LARP_VRAM_RECOVER", if launch.vram_recover { "1" } else { "0" })
         .env("LARP_SMOOTHER", if launch.smoother { "1" } else { "0" })
@@ -978,7 +985,7 @@ fn sherex_amd_env(child: &mut Command, launch: &config::LaunchOptions, nvidia: b
     if alias_limit_off(vram, launch.water_fix, launch.vram_saver) {
         child.env("LARP_ALIAS_OVERLAP_LIMIT", "0");
     }
-    // Sherex AMD 1.16.28: the configuration measured on an RX 6600 8 GB + Ryzen 5 5600G + 16 GB
+    // Pixeladão 1.16.28: the configuration measured on an RX 6600 8 GB + Ryzen 5 5600G + 16 GB
     // (12/12 tests 16-30). A value in the launcher's own environment wins (tests).
     let own = |key: &str, value: String| std::env::var(key).unwrap_or(value);
     let hw = crate::hardware::detect();
@@ -1016,13 +1023,13 @@ fn sherex_amd_env(child: &mut Command, launch: &config::LaunchOptions, nvidia: b
     }
 }
 
-/// Sherex AMD 1.16.28: the Kerosene the package carries (`kerosene\`: `bin\xinput1_4.dll`, its
+/// Pixeladão 1.16.28: the Kerosene the package carries (`kerosene\`: `bin\xinput1_4.dll`, its
 /// loader, and `mods\`), and the file the launcher leaves in `mods\` beside vodka.exe when it put
 /// Kerosene there.
 const KEROSENE_DIR: &str = "kerosene";
 const KEROSENE_MARK: &str = "Kerosene-pelo-launcher.txt";
 
-/// Sherex AMD 1.16.28: puts the package's Kerosene beside vodka.exe (in `root`) when `on`, and takes
+/// Pixeladão 1.16.28: puts the package's Kerosene beside vodka.exe (in `root`) when `on`, and takes
 /// away what the launcher put there when not: a Kerosene installed by hand (no mark) is left as it
 /// is, and an `xinput1_4.dll` of another mod is moved to `kerosene-backup\` first. What it did, to
 /// say in the launcher's log, `None` for nothing.
@@ -1071,11 +1078,11 @@ fn sync_kerosene_with(root: &Path, on: bool, loader: bool) -> Option<String> {
     if !copied {
         return Some("Kerosene: não deu para copiar para a pasta do jogo (feche o jogo e tente de novo).".into());
     }
-    let _ = fs::write(&mark, "Kerosene posto pelo launcher do Sherex AMD (opção Kerosene). Desligue a opção para tirar.\r\n");
+    let _ = fs::write(&mark, "Kerosene posto pelo launcher Pixeladão (opção Kerosene). Desligue a opção para tirar.\r\n");
     Some("Kerosene: ligado (menu no jogo: controle RB + seta esquerda, teclado F4).".into())
 }
 
-/// Sherex AMD 1.17: the Lafy Music radio the package carries (`lafy\`: VISE's `xinput1_4.dll` and
+/// Pixeladão 1.17: the Lafy Music radio the package carries (`lafy\`: VISE's `xinput1_4.dll` and
 /// `vise_core.dll`, `vise.ini`, `profiles\`, `plugins\vise-luau.asi` (Lafy Music), its data in
 /// `plugins\lafy-custom-radio\` and `scripts\lafy\`), and the file the launcher leaves when it put it there.
 const LAFY_DIR: &str = "lafy";
@@ -1084,7 +1091,7 @@ const LAFY_MARK: &str = "plugins\\Lafy-pelo-launcher.txt";
 /// player's links and songs in `plugins\lafy-custom-radio\` stay).
 const LAFY_FILES: &[&str] = &["xinput1_4.dll", "vise_core.dll", "plugins\\vise-luau.asi"];
 
-/// Sherex AMD 1.17: puts the package's Lafy Music and VISE beside vodka.exe (in `root`) when `on`, and
+/// Pixeladão 1.17: puts the package's Lafy Music and VISE beside vodka.exe (in `root`) when `on`, and
 /// takes away what the launcher put there when not. Kerosene's loader of the same name is replaced
 /// (Kerosene then goes by the engine's mod loader, [`sync_kerosene_with`]); another mod's is moved to
 /// `lafy-backup\`. The radio's own files (`radio.ini`, `youtube.txt`, the songs) are never written over.
@@ -1120,7 +1127,7 @@ fn sync_lafy(root: &Path, on: bool) -> Option<String> {
         let _ = fs::create_dir_all(&backup);
         let _ = fs::rename(&dll, backup.join("xinput1_4.dll"));
     }
-    // Sherex AMD 2.0: Lafy Music 1.3.3 on keeps its data in `plugins\lafy-custom-radio\`.
+    // Pixeladão 2.0: Lafy Music 1.3.3 on keeps its data in `plugins\lafy-custom-radio\`.
     crate::lafy::migrate(root);
     let copied = LAFY_FILES.iter().all(|f| {
         let to = root.join(f);
@@ -1129,11 +1136,11 @@ fn sync_lafy(root: &Path, on: bool) -> Option<String> {
     if !copied {
         return Some("Lafy Music: não deu para copiar para a pasta do jogo (feche o jogo e tente de novo).".into());
     }
-    let _ = fs::write(&mark, "Lafy Music e VISE postos pelo launcher do Sherex AMD (opção Lafy Music). Desligue a opção para tirar.\r\n");
+    let _ = fs::write(&mark, "Lafy Music e VISE postos pelo launcher Pixeladão (opção Lafy Music). Desligue a opção para tirar.\r\n");
     Some("Lafy Music: ligado (no carro, segure a seta para a esquerda e escolha Lafy Music; F8 liga e desliga).".into())
 }
 
-/// Sherex AMD 1.17: copies the folder `from` into `to`, file by file, only what is not there yet.
+/// Pixeladão 1.17: copies the folder `from` into `to`, file by file, only what is not there yet.
 pub(crate) fn copy_missing(from: &Path, to: &Path) -> std::io::Result<()> {
     fs::create_dir_all(to)?;
     for entry in fs::read_dir(from)? {
@@ -1148,7 +1155,7 @@ pub(crate) fn copy_missing(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Sherex AMD 1.16.28: copies the folder `from` into `to`, file by file, over what is there.
+/// Pixeladão 1.16.28: copies the folder `from` into `to`, file by file, over what is there.
 fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
     fs::create_dir_all(to)?;
     for entry in fs::read_dir(from)? {
@@ -1163,14 +1170,14 @@ fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Sherex AMD: `SCAN <done>/<total>`, the bytes of game files read before the count.
+/// Pixeladão: `SCAN <done>/<total>`, the bytes of game files read before the count.
 fn scan(text: &str) -> Option<(u64, u64)> {
     let (done, total) = text.trim().strip_prefix("SCAN ")?.split_whitespace().next()?.split_once('/')?;
     let (done, total): (u64, u64) = (done.parse().ok()?, total.parse().ok()?);
     (total > 0).then_some((done.min(total), total))
 }
 
-/// Sherex AMD: `PIPELINES <made>/<of>`, the game's pipelines made after its shaders.
+/// Pixeladão: `PIPELINES <made>/<of>`, the game's pipelines made after its shaders.
 fn pipelines(text: &str) -> Option<(u64, u64)> {
     let (done, total) = text.trim().strip_prefix("PIPELINES ")?.split_whitespace().next()?.split_once('/')?;
     let (done, total): (u64, u64) = (done.parse().ok()?, total.parse().ok()?);
@@ -1235,7 +1242,7 @@ struct RunReport {
 struct Output {
     app: AppHandle,
     log: File,
-    /// Sherex AMD: this session's own log (`logshare`).
+    /// Pixeladão: this session's own log (`logshare`).
     session: Option<File>,
     status: Status,
 }
@@ -1296,7 +1303,7 @@ impl Runner {
         config.validate()?;
         let root = runtime_dir(&config.paths.larp_exe)?;
         let mut first = prepare_command(&config, &root, kind)?;
-        // Sherex AMD 2.0.29: TrueKeys in the game folder while its option is on, out while off. On,
+        // Pixeladão 2.0.29: TrueKeys in the game folder while its option is on, out while off. On,
         // the engine's own keyboard and mouse, its raw-input thread (TrueKeys reads the raw mouse at
         // the game's window) and its prompt icons (TrueKeys puts keycaps in) stay off. A failure is
         // said in the session's log and the game starts with the engine's own.
@@ -1310,7 +1317,7 @@ impl Runner {
                 Err(why) => format!("TrueKeys: not installed: {why:#}"),
             }
         });
-        // Sherex AMD: the settings menu over the game (F10) speaks the launcher's language.
+        // Pixeladão: the settings menu over the game (F10) speaks the launcher's language.
         if let Some(lang) = lang.and_then(menu_lang) {
             first.env("LARP_MENU_LANG", lang);
         }
@@ -1405,9 +1412,9 @@ impl Runner {
                 }
             };
             output.note(&message);
-            // Sherex AMD: the session's log, closed, goes to the developer (where sharing is on).
+            // Pixeladão: the session's log, closed, goes to the developer (where sharing is on).
             drop(output.session.take());
-            // Sherex AMD: a game or preparation that ended on an error leaves a crash report
+            // Pixeladão: a game or preparation that ended on an error leaves a crash report
             // (`crashreport`), and the console shows it.
             if output.status.failed && kind != Kind::Profile {
                 let crash_tail = read_recent_crash_tail(&root, &config.paths.data_dir);
@@ -1427,7 +1434,7 @@ impl Runner {
             if let Some(path) = session_path
                 && kind != Kind::Profile
             {
-                // Sherex AMD 1.17: the game's pipelines a game added go with its log (`pipeshare`); a
+                // Pixeladão 1.17: the game's pipelines a game added go with its log (`pipeshare`); a
                 // preparation's additions came from the package's list and are taken as sent.
                 let list = config.paths.cache_dir.join("pipelines").join("created-pipelines.bin");
                 if kind == Kind::Shaders {
@@ -1470,7 +1477,7 @@ impl Runner {
             }
             Kind::Shaders => {
                 warn_foreign_shaders(config, root, output);
-                // Sherex AMD 1.17: the package's list of the game's pipelines, merged into this PC's
+                // Pixeladão 1.17: the package's list of the game's pipelines, merged into this PC's
                 // by the preparation, so a first start has them made before the game.
                 let seed = root.join(PIPELINE_SEED);
                 if seed.is_file() {
@@ -1573,7 +1580,7 @@ impl Runner {
                 {
                     panic = Some(line.text[at..].trim().to_owned());
                 }
-                // Sherex AMD 2.0.29: the engine says early, in the session's own log, that the card has no
+                // Pixeladão 2.0.29: the engine says early, in the session's own log, that the card has no
                 // D3D12 enhanced barriers (no host device; RX 400/500, Vega, Vega integrated). The crash
                 // that follows is the water's copy-back stopping (0xC0000409), which was reported as "out
                 // of VRAM / pagefile / integrated GPU": 45 of 51 such crashes in the players' logs of 13-14/12.
@@ -1711,10 +1718,10 @@ fn diagnose_exit_code(kind: Kind, code: Option<i32>, crash_tail: &str) -> String
     {
         return "Windows ran out of virtual memory / pagefile (os error 1455): Your Windows commit limit was exhausted. Set Windows pagefile to System Managed in PC Setup (with 20+ GB free on your Windows drive), close heavy background apps, and restart Windows.".into();
     }
-    // Sherex AMD: a card or driver without what the engine's barriers need (D3D12 enhanced
+    // Pixeladão: a card or driver without what the engine's barriers need (D3D12 enhanced
     // barriers): older AMD cards on the legacy driver (RX 400/500, Vega).
     if lower.contains("enhanced barriers") {
-        return "Sua placa não tem o recurso 'enhanced barriers' do DirectX 12 no driver dela, e o Sherex precisa dele para abrir o jogo. As Radeon RX 400/500, Vega e os gráficos integrados Vega (GCN) não têm esse recurso no driver da AMD: o Sherex roda em Radeon RX 5000 ou mais nova. Your card's driver has no DirectX 12 enhanced barriers (RX 400/500, Vega): Sherex needs an RX 5000 or newer.".into();
+        return "Sua placa não tem o recurso 'enhanced barriers' do DirectX 12 no driver dela, e o Pixeladão precisa dele para abrir o jogo. As Radeon RX 400/500, Vega e os gráficos integrados Vega (GCN) não têm esse recurso no driver da AMD: o Pixeladão roda em Radeon RX 5000 ou mais nova. Your card's driver has no DirectX 12 enhanced barriers (RX 400/500, Vega): Pixeladão needs an RX 5000 or newer.".into();
     }
     match hex {
         0xC000_0005 if kind == Kind::Shaders => {
@@ -1835,7 +1842,7 @@ mod tests {
         mark_shaders_prepared(&config, &install);
         assert!(shaders_prepared(&config));
 
-        // So does a new AMD shader set (a Sherex update).
+        // So does a new AMD shader set (a Pixeladão update).
         fs::write(install.join("shader-replace-amd-wide").join("b.compute.dxil"), b"t").unwrap();
         assert!(!shaders_prepared(&config));
     }
@@ -1891,7 +1898,7 @@ mod tests {
     fn play_sets_dlss_int8_environment_only_when_enabled() {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join("launcher");
-        // Sherex AMD: the AMD replacement shaders' folder a launch needs beside vodka.exe.
+        // Pixeladão: the AMD replacement shaders' folder a launch needs beside vodka.exe.
         fs::create_dir_all(root.join("shader-replace-amd-wide")).unwrap();
         let game = temp.path().join("game");
         let runtime = game.join("bin").join("dlss-int8");
@@ -1955,7 +1962,7 @@ mod tests {
         fs::write(&mfg, b"dll").unwrap();
 
         let mut launch = config::LaunchOptions::default();
-        // Sherex AMD: the MFG-Unlocker (NVIDIA frame generation) is off by default on AMD; the
+        // Pixeladão: the MFG-Unlocker (NVIDIA frame generation) is off by default on AMD; the
         // resolver is checked as VODKA's default (on) has it.
         assert!(!launch.use_mfg_unlocker);
         launch.use_mfg_unlocker = true;
@@ -2019,7 +2026,7 @@ mod tests {
         // And what a launch with every optional key turned on really sets.
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join("launcher");
-        // Sherex AMD: the AMD replacement shaders' folder a launch needs beside vodka.exe.
+        // Pixeladão: the AMD replacement shaders' folder a launch needs beside vodka.exe.
         fs::create_dir_all(root.join("shader-replace-amd-wide")).unwrap();
         let game = temp.path().join("game");
         let runtime = game.join("bin").join("dlss-int8");
@@ -2199,7 +2206,7 @@ mod tests {
 
     #[test]
     fn unmanaged_larp_overrides_pass_through() {
-        // Sherex AMD: LARP_RT_FAST_TRACE and LARP_NO_MODS are set on every launch (the
+        // Pixeladão: LARP_RT_FAST_TRACE and LARP_NO_MODS are set on every launch (the
         // configuration tested on AMD), so they are the launcher's there ([`SHEREX_LARP_ENV_KEYS`]).
         for key in ["LARP_PIPELINE_WORKERS", "LARP_SL_BUFFERS", "LARP_SLFG_NO_CAMERA", "LARP_SHADER_OPT"] {
             assert!(!is_managed_larp_env(key), "{key} is a user override and must not be cleared");

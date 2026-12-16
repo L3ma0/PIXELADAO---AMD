@@ -32,7 +32,7 @@ pub(crate) fn start() {
         let Some((every, trim)) = switch() else {
             return;
         };
-        // Sherex AMD: the cache is NVIDIA's (DXCache): on an AMD card there is
+        // Pixeladão: the cache is NVIDIA's (DXCache): on an AMD card there is
         // none to trim, and the walk of the whole address space took 0.4 s
         // (RX 9070 XT) to 16 s (RX 6600, busy CPU) a minute on an idle-priority
         // thread holding the address-space lock that the title's commits wait

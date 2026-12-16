@@ -640,7 +640,7 @@ fn lay_out(members: &BTreeMap<usize, Member>, range: (usize, usize), placement: 
             } else {
                 let shoreline = is_shoreline_float_pair(&a.desc, &b.desc)
                     && incompatible_float_alias((&a.desc, a.bytes), (&b.desc, b.bytes), common_bytes(a, b));
-                // Sherex AMD 2.1.28: two written textures of different formats only partly shared
+                // Pixeladão 2.1.28: two written textures of different formats only partly shared
                 // ([`written_apart`]): on an AMD card the placed heaps are what runs, and with the
                 // overlap limit off (8 GB cards) nothing else kept them apart.
                 let written = !shoreline && written_apart(&a.desc, &b.desc) && {
@@ -1131,7 +1131,7 @@ fn incompatible_float_alias(
     is_shoreline_float_pair(a, b)
 }
 
-/// Sherex AMD 2.1.28: whether `a` and `b` are textures of different formats that the title writes
+/// Pixeladão 2.1.28: whether `a` and `b` are textures of different formats that the title writes
 /// (render targets, unordered access or depth), which the packer keeps apart when the console has
 /// them share only part of their memory (`LARP_ALIAS_WRITTEN_APART=0`: shared as the console does).
 ///
@@ -1284,7 +1284,7 @@ mod overlap_tests {
         assert!(!incompatible_float_alias((&storage, full), (&sampled, part), part));
     }
 
-    /// Sherex AMD 2.1.28: written textures of different formats are kept apart, depth ones included;
+    /// Pixeladão 2.1.28: written textures of different formats are kept apart, depth ones included;
     /// equal formats and textures only read still share.
     #[test]
     fn written_textures_of_different_formats_are_kept_apart() {

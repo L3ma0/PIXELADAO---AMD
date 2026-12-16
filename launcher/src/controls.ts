@@ -249,7 +249,7 @@ export const launchFields: LaunchFieldMeta[] = [
     description: 'Owned add-on entitlement · 9PLVSSH8849X',
     control: 'toggle',
   },
-  // Sherex AMD
+  // Pixeladão
   {
     key: 'keyboardMouse',
     label: 'Teclado e mouse no jogo',
@@ -282,7 +282,7 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'rtOff',
     label: 'Desativar ray tracing (não recomendado)',
-    description: 'NÃO RECOMENDADO. Desliga o ray tracing no jogo inteiro: o motor não monta as estruturas de raios e libera de 600 a 960 MB da placa. Mas a luz deste jogo depende do ray tracing: sem ele a luz indireta estoura, vidros ficam pretos e as sombras de objetos que se mexem somem (é o "fica bugado" que muita gente viu). A iluminação própria do Sherex, leve e sem ray tracing, está em desenvolvimento. Se a tela congelar ou o jogo cair, reinicie o PC e desligue esta opção. Ao religar o ray tracing as suas configurações de antes voltam. Vale na próxima vez que o jogo abrir.',
+    description: 'NÃO RECOMENDADO. Desliga o ray tracing no jogo inteiro: o motor não monta as estruturas de raios e libera de 600 a 960 MB da placa. Mas a luz deste jogo depende do ray tracing: sem ele a luz indireta estoura, vidros ficam pretos e as sombras de objetos que se mexem somem (é o "fica bugado" que muita gente viu). A iluminação própria do Pixeladão, leve e sem ray tracing, está em desenvolvimento. Se a tela congelar ou o jogo cair, reinicie o PC e desligue esta opção. Ao religar o ray tracing as suas configurações de antes voltam. Vale na próxima vez que o jogo abrir.',
     control: 'toggle',
   },
   {
@@ -317,7 +317,7 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'kerosene',
     label: 'Kerosene (menu de mods)',
-    description: 'Liga o Kerosene 0.10.1-alpha (MIT, ACDevkit), um menu de mods para o modo história, que vem junto com o Sherex AMD. No jogo: controle RB + seta para a esquerda, ou F4 no teclado. Só funciona offline. Desligado, o launcher tira da pasta do jogo só o que ele mesmo pôs; um Kerosene instalado à mão fica. Vale na próxima vez que o jogo abrir.',
+    description: 'Liga o Kerosene 0.10.1-alpha (MIT, ACDevkit), um menu de mods para o modo história, que vem junto com o Pixeladão. No jogo: controle RB + seta para a esquerda, ou F4 no teclado. Só funciona offline. Desligado, o launcher tira da pasta do jogo só o que ele mesmo pôs; um Kerosene instalado à mão fica. Vale na próxima vez que o jogo abrir.',
     control: 'toggle',
   },
   {
@@ -416,7 +416,7 @@ export const launchFields: LaunchFieldMeta[] = [
   {
     key: 'rtHoldFrames',
     label: 'Segurar ray tracing ao entrar no mundo',
-    description: 'Quadros sem ray tracing a cada entrada no mundo (as AMD travavam ali). Padrão do Sherex: 300.',
+    description: 'Quadros sem ray tracing a cada entrada no mundo (as AMD travavam ali). Padrão do Pixeladão: 300.',
     control: 'integer',
     min: 0,
     placeholder: '300',
@@ -562,11 +562,11 @@ export const graphicsTabFields: string[] = [
   'perfOverlay',
 ]
 
-/** DualSense options shown on the Controls page (Sherex AMD: with the controller/keyboard switch first). */
+/** DualSense options shown on the Controls page (Pixeladão: with the controller/keyboard switch first). */
 export const dualsenseFields: string[] = ['keyboardMouse', 'trueKeys', 'prompts', 'psPad', 'dsTriggers', 'dsTriggerStrength', 'dsLightbar', 'dsHaptics']
 
 /** Post-processing & screen effect toggles shown under Graphics.
- *  Sherex AMD: the others (depth of field, vignettes, dark edges, heat haze) depend on VODKA's own
+ *  Pixeladão: the others (depth of field, vignettes, dark edges, heat haze) depend on VODKA's own
  *  shader translator, which the larp AMD translator replaces, so they are not shown. */
 export const postfxFields: string[] = ['motion_blur']
 
@@ -574,7 +574,7 @@ export const postfxFields: string[] = ['motion_blur']
 export const worldFields: string[] = ['draw_scale', 'crowd_density', 'traffic_density']
 
 /** Dedicated Upscaling & Frame Gen tab fields. */
-/** Sherex AMD: NVIDIA-only fields (DLSS preset/INT8, Ray Reconstruction, MFG-Unlocker, Reflex) hidden. */
+/** Pixeladão: NVIDIA-only fields (DLSS preset/INT8, Ray Reconstruction, MFG-Unlocker, Reflex) hidden. */
 export const upscalingTabFields: string[] = [
   'upscaler',
   'upscaler_mode',
@@ -620,8 +620,8 @@ export const friendlyDescriptions: Record<string, string> = {
   ray_reconstruction: 'Replaces built-in spatial RT denoisers with NVIDIA DLSS Ray Reconstruction (Preset F). Requires nvngx_dlssd.dll in Runtimes.',
   upscaler_sharpening: 'Post-upscale sharpening strength (HDR-safe AMD RCAS/CAS for DLSS, built-in RCAS for FSR).',
   upscaler_sharpener: 'DLSS sharpening filter: RCAS prevents halos and damps RT grain (default); CAS adds extra micro-contrast pop.',
-  frame_generation: 'Inserts generated frames between rendered frames for smoother motion. 3× and 4× can be picked with any generator; each makes what it can on this GPU (FSR: 2×, and 3×/4× with frames made by Sherex from the motion vectors, experimental; XeSS: 2× on NVIDIA/AMD, up to 4× on Intel Arc; DLSS: up to 4×).',
-  frame_generator: 'DLSS uses NVIDIA Streamline (2×–4×); FSR works on any GPU (2×, 3×/4× with Sherex frames); XeSS runs at 2× on NVIDIA/AMD and 2×–4× on Intel Arc.',
+  frame_generation: 'Inserts generated frames between rendered frames for smoother motion. 3× and 4× can be picked with any generator; each makes what it can on this GPU (FSR: 2×, and 3×/4× with frames made by Pixeladão from the motion vectors, experimental; XeSS: 2× on NVIDIA/AMD, up to 4× on Intel Arc; DLSS: up to 4×).',
+  frame_generator: 'DLSS uses NVIDIA Streamline (2×–4×); FSR works on any GPU (2×, 3×/4× with Pixeladão frames); XeSS runs at 2× on NVIDIA/AMD and 2×–4× on Intel Arc.',
   reflex: 'Reduces input latency, especially helpful with DLSS Frame Generation.',
   texture_detail: 'Lowering texture detail saves VRAM on 8 GB GPUs.',
   motion_blur: 'Camera and object motion blur.',

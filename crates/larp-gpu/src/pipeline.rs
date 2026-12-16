@@ -1190,24 +1190,24 @@ pub fn use_pipeline_cache(dir: std::path::PathBuf) {
     blobs::use_pipeline_cache(dir);
 }
 
-/// Sherex AMD 1.17: merges the list of pipelines at `path` (the package's) into the cache's, by
+/// Pixeladão 1.17: merges the list of pipelines at `path` (the package's) into the cache's, by
 /// key: how many records were added and how many it holds (`created::seed`).
 pub fn seed_pipeline_list(path: &std::path::Path) -> std::io::Result<(usize, usize)> {
     created::seed(path)
 }
 
-/// Sherex AMD 1.17: a shader container of the game's files (`key` its short BLAKE3), kept for the
+/// Pixeladão 1.17: a shader container of the game's files (`key` its short BLAKE3), kept for the
 /// list where it names it and the store lacks it (`created::offer_container`).
 pub fn offer_listed_shader(key: &str, container: &[u8]) {
     created::offer_container(key, container);
 }
 
-/// Sherex AMD 1.17: writes the containers [`offer_listed_shader`] kept: how many.
+/// Pixeladão 1.17: writes the containers [`offer_listed_shader`] kept: how many.
 pub fn save_offered_shaders() -> std::io::Result<usize> {
     created::save_offered()
 }
 
-/// Sherex AMD: makes every pipeline earlier runs listed, before the game (`make::prepare_listed`),
+/// Pixeladão: makes every pipeline earlier runs listed, before the game (`make::prepare_listed`),
 /// and writes their blobs; `report(made, of)` as they are made. `(0, 0)` with no list yet.
 pub fn prepare_listed(report: &mut dyn FnMut(u64, u64)) -> (u64, u64) {
     let made = make::prepare_listed(report);
@@ -1262,13 +1262,13 @@ pub fn wait_until_all_made() {
 /// with the available commit and physical memory (`make::effective_compile_slots`):
 /// for an offline warm of the cache, by the same line a run's bulk
 /// compile is throttled at.
-/// Sherex AMD: this process prepares shaders and pipelines without the title (`make::PREPARING`):
+/// Pixeladão: this process prepares shaders and pipelines without the title (`make::PREPARING`):
 /// its compile caps count the memory the title would hold. Call before the first compile.
 pub fn preparing() {
     make::PREPARING.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// Sherex AMD 2.0.29: the shader preparation's pipeline checks (`larp_shader::emit::host::Host`) go
+/// Pixeladão 2.0.29: the shader preparation's pipeline checks (`larp_shader::emit::host::Host`) go
 /// through the driver compiler guard (`host::compiler_guard`, on an AMD host unless
 /// `LARP_COMPILER_GUARD=0`), as the game's own pipelines do: a fault of the driver's compiler on one
 /// program refuses that program and the preparation goes on. Without it the preparation ended at the
@@ -1280,12 +1280,12 @@ pub fn guard_prepared_pipelines() {
 }
 
 pub fn compile_slots(max: usize) -> usize {
-    // Sherex AMD: an offline warm keeps to the host's own cap too (AMD's 8, the PC's memory).
+    // Pixeladão: an offline warm keeps to the host's own cap too (AMD's 8, the PC's memory).
     let headroom = make::avail_memory_headroom().map(|(commit, physical)| commit.min(physical));
     make::effective_compile_slots(max.min(make::host_worker_limit()), headroom)
 }
 
-/// Sherex AMD: the PC's physical memory in GiB (`make::total_ram_gib`), for the layer's own
+/// Pixeladão: the PC's physical memory in GiB (`make::total_ram_gib`), for the layer's own
 /// memory defaults by PC (16 / 24 / 32 GB and over).
 pub(crate) fn make_total_ram_gib() -> Option<u64> {
     make::total_ram_gib()

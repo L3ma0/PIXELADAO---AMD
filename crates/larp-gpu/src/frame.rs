@@ -72,7 +72,7 @@ static FRAME: AtomicU64 = AtomicU64::new(0);
 /// When the last frame began, for even pacing ([`even_pacing`]).
 static LAST_BEGIN: Mutex<Option<Instant>> = Mutex::new(None);
 
-/// Sherex AMD (from clancy-larp 1.7.2): even pacing: frames begin at least
+/// Pixeladão (from clancy-larp 1.7.2): even pacing: frames begin at least
 /// one interval apart, never sooner to catch up (see [`wait`]). Measured
 /// there (RX 7800 XT, 1440p, the title at 27 fps under a cap) the longest
 /// steps between shown pictures 22 % shorter and the slowest 1 % of frames

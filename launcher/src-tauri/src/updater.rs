@@ -16,7 +16,7 @@ use zip::ZipArchive;
 
 use crate::{config::Config, process};
 
-/// Sherex AMD: updates come from the Sherex AMD releases (AMD engine, translator and shaders),
+/// Pixeladão: updates come from the Pixeladão releases (AMD engine, translator and shaders),
 /// never from VODKA's (NVIDIA builds).
 pub const REPO: &str = "lyrio4148-code/Sherex-AMD";
 
@@ -26,7 +26,7 @@ pub const REPO: &str = "lyrio4148-code/Sherex-AMD";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Source {
     GitHub,
-    /// Sherex AMD: unused (VODKA's mirror publishes VODKA's NVIDIA builds).
+    /// Pixeladão: unused (VODKA's mirror publishes VODKA's NVIDIA builds).
     #[allow(dead_code)]
     Mirror,
 }
@@ -53,77 +53,77 @@ impl Source {
         }
     }
 }
-/// Sherex AMD: the edition this launcher is, set when it is built (`SHEREX_EDITION`): "amd" (Sherex
-/// AMD, the main one) or "rdna" (Sherex RDNA, for older AMD cards). Each updates only to its own
+/// Pixeladão: the edition this launcher is, set when it is built (`SHEREX_EDITION`): "amd" (Pixeladão
+/// AMD, the main one) or "rdna" (Pixeladão RDNA, for older AMD cards). Each updates only to its own
 /// releases; the other edition is installed only when the player picks it in the version list.
 pub const EDITION: &str = match option_env!("SHEREX_EDITION") {
     Some(edition) => edition,
     None => "amd",
 };
 
-/// Sherex AMD: whether this launcher is Sherex RDNA.
+/// Pixeladão: whether this launcher is Pixeladão RDNA.
 pub fn rdna_edition() -> bool {
     EDITION.eq_ignore_ascii_case("rdna")
 }
 
-/// Sherex AMD: a Sherex RDNA release is tagged `rdna-<version>`; a Sherex AMD one `<version>`.
+/// Pixeladão: a Pixeladão RDNA release is tagged `rdna-<version>`; a Pixeladão one `<version>`.
 const RDNA_TAG: &str = "rdna-";
 
-/// Sherex AMD: the edition a release tag is of.
+/// Pixeladão: the edition a release tag is of.
 fn edition_of_tag(tag: &str) -> &'static str {
     if tag.trim().to_ascii_lowercase().starts_with(RDNA_TAG) { "rdna" } else { "amd" }
 }
 
-/// Sherex AMD: the version a release tag names (`rdna-1.8.28` and `v1.8.28` name 1.8.28).
+/// Pixeladão: the version a release tag names (`rdna-1.8.28` and `v1.8.28` name 1.8.28).
 fn version_of_tag(tag: &str) -> String {
     let tag = tag.trim();
     let tag = if tag.to_ascii_lowercase().starts_with(RDNA_TAG) { &tag[RDNA_TAG.len()..] } else { tag };
     tag.trim_start_matches(['v', 'V']).to_owned()
 }
 
-/// Sherex AMD: the tag of `version` in `edition`.
+/// Pixeladão: the tag of `version` in `edition`.
 fn tag_of(edition: &str, version: &str) -> String {
     if edition == "rdna" { format!("{RDNA_TAG}{version}") } else { version.to_owned() }
 }
 
-/// Sherex AMD: the full package's file name of `version` in `edition`.
+/// Pixeladão: the full package's file name of `version` in `edition`.
 fn asset_name_of(edition: &str, version: &str) -> String {
     if edition == "rdna" { format!("Sherex-RDNA-{version}-win64.zip") } else { format!("Sherex-AMD-{version}-win64.zip") }
 }
 
-/// Sherex AMD: the edition's name.
+/// Pixeladão: the edition's name.
 pub fn product(edition: &str) -> &'static str {
-    if edition == "rdna" { "Sherex RDNA" } else { "Sherex AMD" }
+    if edition == "rdna" { "Pixeladão RDNA" } else { "Pixeladão AMD" }
 }
 
-/// Sherex AMD: the release zip is `Sherex-AMD-<version>-win64.zip` ([`is_release_asset`]).
+/// Pixeladão: the release zip is `Sherex-AMD-<version>-win64.zip` ([`is_release_asset`]).
 const ASSET_PREFIX: &str = "sherex-amd-";
 const ASSET_SUFFIX: &str = "-win64.zip";
 pub const CHECKSUMS_NAME: &str = "SHA256SUMS.txt";
 pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
-/// Sherex AMD: the launcher's file name in the release.
+/// Pixeladão: the launcher's file name in the release.
 const LAUNCHER_EXE: &str = "sherex-launcher.exe";
-/// Sherex AMD: the AMD replacement shaders' folder (pruned of shaders a release no longer ships).
+/// Pixeladão: the AMD replacement shaders' folder (pruned of shaders a release no longer ships).
 const SHADER_DIR: &str = "shader-replace-amd-wide";
 
-/// Sherex AMD: the list of a release's own files, shipped in every package
+/// Pixeladão: the list of a release's own files, shipped in every package
 /// ([`prune_stale_files`]).
 const MANIFEST: &str = "sherex-files.txt";
-/// Sherex AMD: folders that hold the package's files and nothing else: there a file the new
+/// Pixeladão: folders that hold the package's files and nothing else: there a file the new
 /// release does not list is an old version's, and goes. (D3D12, fsr and xess are left alone:
 /// the Runtimes page and players put files there.)
 const OWNED_DIRS: [&str; 3] = [SHADER_DIR, "licencas", crate::process::NVIDIA_SHADERS];
-/// Sherex AMD 1.17: package folders the updater up to 1.16.28 did not extract (it knew only the
+/// Pixeladão 1.17: package folders the updater up to 1.16.28 did not extract (it knew only the
 /// shaders, D3D12, fsr, xess and licencas): whoever updated through the launcher got the 1.16.28
 /// package without `kerosene\`, so the Kerosene option had nothing to put beside vodka.exe and
 /// the mod menu never came. [`missing_package_files`] finds what is missing of them.
-/// Sherex AMD 1.17: and `pipeline-list` (the game's pipelines as runs of ours listed them, which the
+/// Pixeladão 1.17: and `pipeline-list` (the game's pipelines as runs of ours listed them, which the
 /// shader preparation makes on a first start: `process::PIPELINE_SEED`).
-/// Sherex AMD 2.1.28: and `truekeys` (TrueKeys' DLL, icons and default keys) and `mfg` (the MFG Unlocker,
+/// Pixeladão 2.1.28: and `truekeys` (TrueKeys' DLL, icons and default keys) and `mfg` (the MFG Unlocker,
 /// XeSS beyond 2x on AMD).
 const LATE_DIRS: [&str; 5] = ["kerosene", "lafy", "pipeline-list", "truekeys", "mfg"];
 
-/// Sherex AMD: whether a release asset is the Sherex zip (the full package, not the
+/// Pixeladão: whether a release asset is the Pixeladão zip (the full package, not the
 /// `-update.zip` one made to be extracted over an install by hand).
 fn is_release_asset(name: &str) -> bool {
     let lower = name.to_ascii_lowercase();
@@ -132,12 +132,12 @@ fn is_release_asset(name: &str) -> bool {
         && !lower.contains("-update")
 }
 
-/// Sherex AMD: a package-relative path as the manifest and the prune compare it.
+/// Pixeladão: a package-relative path as the manifest and the prune compare it.
 fn key(rel: &Path) -> String {
     rel.to_string_lossy().replace('\\', "/").to_ascii_lowercase()
 }
 
-/// Sherex AMD: deletes what an older version left in [`OWNED_DIRS`]: every file there that
+/// Pixeladão: deletes what an older version left in [`OWNED_DIRS`]: every file there that
 /// `keep` (the new release's files, by [`key`]) does not list. A folder `keep` names nothing in
 /// is left as it is. Returns how many files went.
 fn prune_owned(install_dir: &Path, keep: &std::collections::HashSet<String>) -> usize {
@@ -165,9 +165,9 @@ fn prune_owned(install_dir: &Path, keep: &std::collections::HashSet<String>) -> 
     removed
 }
 
-/// Sherex AMD 1.17: the files of [`LATE_DIRS`] that the install's [`MANIFEST`] lists and the disk
+/// Pixeladão 1.17: the files of [`LATE_DIRS`] that the install's [`MANIFEST`] lists and the disk
 /// does not have (an update applied by a launcher of 1.16.28 or older), as the manifest writes them.
-/// Sherex AMD 2.0.28: and the NVIDIA core (`vodka-nvidia.exe`, `shader-replace-nvidia\`), which that
+/// Pixeladão 2.0.28: and the NVIDIA core (`vodka-nvidia.exe`, `shader-replace-nvidia\`), which that
 /// launcher did not extract either: without it an NVIDIA card runs the AMD core.
 pub fn missing_package_files() -> Vec<String> {
     std::env::current_exe()
@@ -193,7 +193,7 @@ fn missing_in(install_dir: &Path) -> Vec<String> {
         .collect()
 }
 
-/// Sherex AMD: on start, the install's own files are the ones its [`MANIFEST`] lists: what an
+/// Pixeladão: on start, the install's own files are the ones its [`MANIFEST`] lists: what an
 /// older version left in [`OWNED_DIRS`] (a release extracted over an older one by hand) goes.
 /// Nothing happens without a manifest.
 pub fn prune_stale_files() {
@@ -223,30 +223,30 @@ pub struct UpdateInfo {
     pub release_url: String,
     pub notes: String,
     pub asset_url: Option<String>,
-    /// Sherex AMD: the zip's file name (its line in SHA256SUMS.txt).
+    /// Pixeladão: the zip's file name (its line in SHA256SUMS.txt).
     pub asset_name: Option<String>,
     pub asset_size: Option<u64>,
     pub checksums_url: Option<String>,
     /// Which release host this came from ("GitHub" or "git.gtahub.st").
     pub source: String,
-    /// Sherex AMD: the release `sherex-compat.json` names for this PC (not merely the latest).
+    /// Pixeladão: the release `sherex-compat.json` names for this PC (not merely the latest).
     pub recommended: bool,
     /// The release for this PC is older than the one installed (installed only when asked).
     pub downgrade: bool,
     /// Why that release suits this PC.
     pub why_pt: String,
     pub why_en: String,
-    /// Sherex AMD: the edition of the release offered ("amd" or "rdna") and of this launcher.
+    /// Pixeladão: the edition of the release offered ("amd" or "rdna") and of this launcher.
     pub edition: String,
     pub current_edition: String,
-    /// Sherex AMD: the release offered is a test one (a GitHub pre-release).
+    /// Pixeladão: the release offered is a test one (a GitHub pre-release).
     pub prerelease: bool,
-    /// Sherex AMD: this PC's card is an older AMD one, for which Sherex RDNA is the version to
+    /// Pixeladão: this PC's card is an older AMD one, for which Pixeladão RDNA is the version to
     /// install (offered in the version list, never installed by itself).
     pub suggest_rdna: bool,
 }
 
-/// Sherex AMD: a release in the version list (`list_releases`): any version, older ones and
+/// Pixeladão: a release in the version list (`list_releases`): any version, older ones and
 /// test ones included, of either edition.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -405,7 +405,7 @@ fn http_client(timeout: Duration) -> Result<Client> {
     Client::builder()
         .connect_timeout(Duration::from_secs(15))
         .timeout(timeout)
-        .user_agent(format!("Sherex-AMD-Launcher/{CURRENT_VERSION}"))
+        .user_agent(format!("Pixeladao-Launcher/{CURRENT_VERSION}"))
         .build()
         .context("Creating HTTP client for updater")
 }
@@ -431,11 +431,11 @@ fn append_suffix(path: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(os)
 }
 
-/// The Sherex AMD release for this PC: the one `sherex-compat.json` names for it
+/// The Pixeladão release for this PC: the one `sherex-compat.json` names for it
 /// (`crate::compat`, the manifest read again or kept in `base`), else the latest on GitHub.
 ///
-/// Sherex AMD: with `test` (the test channel) the newest release of this edition, test ones
-/// included; Sherex RDNA always looks among its own releases.
+/// Pixeladão: with `test` (the test channel) the newest release of this edition, test ones
+/// included; Pixeladão RDNA always looks among its own releases.
 pub fn check(base: &Path, test: bool) -> Result<UpdateInfo> {
     let pc = crate::compat::Pc::detect();
     let mut info = if test || rdna_edition() {
@@ -453,13 +453,13 @@ pub fn check(base: &Path, test: bool) -> Result<UpdateInfo> {
     Ok(info)
 }
 
-/// Sherex AMD: the main edition's release for this PC (`sherex-compat.json`), else its latest.
+/// Pixeladão: the main edition's release for this PC (`sherex-compat.json`), else its latest.
 fn stable(base: &Path, pc: &crate::compat::Pc) -> Result<UpdateInfo> {
     let rule = crate::compat::load(base).and_then(|manifest| manifest.rule_for(pc).cloned());
     recommend(check_latest(), rule)
 }
 
-/// Sherex AMD: the newest release of this edition (test ones with `test`), from the list.
+/// Pixeladão: the newest release of this edition (test ones with `test`), from the list.
 fn newest(test: bool) -> Result<Option<UpdateInfo>> {
     let newest = list_releases()?
         .into_iter()
@@ -470,14 +470,14 @@ fn newest(test: bool) -> Result<Option<UpdateInfo>> {
     Ok(newest.map(|r| from_entry(&r)))
 }
 
-/// Sherex AMD: no release newer than the installed one.
+/// Pixeladão: no release newer than the installed one.
 fn nothing_newer() -> UpdateInfo {
     let mut info = release_by_tag(&tag_of(EDITION, CURRENT_VERSION));
     info.update_available = false;
     info
 }
 
-/// Sherex AMD: a release of the list as an update to install.
+/// Pixeladão: a release of the list as an update to install.
 fn from_entry(r: &ReleaseEntry) -> UpdateInfo {
     let same_edition = r.edition.eq_ignore_ascii_case(EDITION);
     UpdateInfo {
@@ -503,7 +503,7 @@ fn from_entry(r: &ReleaseEntry) -> UpdateInfo {
     }
 }
 
-/// Sherex AMD: every release on GitHub with a full package (both editions, test and older ones),
+/// Pixeladão: every release on GitHub with a full package (both editions, test and older ones),
 /// newest first.
 ///
 /// GitHub's API answers 60 calls an hour to an address (often shared by a whole provider's
@@ -538,7 +538,7 @@ pub fn list_releases() -> Result<Vec<ReleaseEntry>> {
     }
 }
 
-/// Sherex AMD: the release list's last answer from GitHub's API, kept on disk.
+/// Pixeladão: the release list's last answer from GitHub's API, kept on disk.
 #[derive(Deserialize, Serialize)]
 struct ListCache {
     etag: String,
@@ -572,7 +572,7 @@ fn list_from_api(cached: Option<&ListCache>) -> Result<Vec<ReleaseEntry>> {
     if let Some(cache) = cached.filter(|c| !c.etag.is_empty()) {
         request = request.header("If-None-Match", &cache.etag);
     }
-    let response = request.send().context("Listando as versões do Sherex no GitHub")?;
+    let response = request.send().context("Listando as versões do Pixeladão no GitHub")?;
     if response.status() == reqwest::StatusCode::NOT_MODIFIED
         && let Some(cache) = cached
     {
@@ -592,7 +592,7 @@ fn list_from_api(cached: Option<&ListCache>) -> Result<Vec<ReleaseEntry>> {
     Ok(entries(releases))
 }
 
-/// Sherex AMD: the releases of the public feed (`releases.atom`: the latest ten, no API), each
+/// Pixeladão: the releases of the public feed (`releases.atom`: the latest ten, no API), each
 /// at its usual download addresses. A test release is one whose title says so ("teste").
 fn list_from_feed() -> Result<Vec<ReleaseEntry>> {
     let client = http_client(Duration::from_secs(20))?;
@@ -684,7 +684,7 @@ fn sort_entries(list: &mut [ReleaseEntry]) {
     list.sort_by(|a, b| parse_semver(&b.version).cmp(&parse_semver(&a.version)).then(a.edition.cmp(&b.edition)));
 }
 
-/// Sherex AMD: the releases with their full package, newest first.
+/// Pixeladão: the releases with their full package, newest first.
 fn entries(releases: Vec<GitHubRelease>) -> Vec<ReleaseEntry> {
     let mut list: Vec<ReleaseEntry> = releases
         .into_iter()
@@ -720,8 +720,8 @@ fn entries(releases: Vec<GitHubRelease>) -> Vec<ReleaseEntry> {
     list
 }
 
-/// Sherex AMD: an older AMD card, without the mesh shaders and hardware ray tracing the game's
-/// renderer uses (RDNA 1: RX 5300-5700; Polaris: RX 460-590; Vega; older GCN), for which Sherex
+/// Pixeladão: an older AMD card, without the mesh shaders and hardware ray tracing the game's
+/// renderer uses (RDNA 1: RX 5300-5700; Polaris: RX 460-590; Vega; older GCN), for which Pixeladão
 /// RDNA is the version to install.
 pub fn older_amd(gpu: &str) -> bool {
     let gpu = gpu.to_ascii_lowercase();
@@ -748,7 +748,7 @@ fn recommend(latest: Result<UpdateInfo>, rule: Option<crate::compat::Rule>) -> R
         Ok(info) if version.is_empty() || info.latest_version == version => info,
         Err(error) if version.is_empty() => return Err(error),
         _ => {
-            ensure!(parse_semver(&version).is_some(), "sherex-compat.json names a release that is no version: {version}");
+            ensure!(parse_semver(&version).is_some(), "Pixeladão compatibility manifest names a release that is no version: {version}");
             release_by_tag(&version)
         }
     };
@@ -760,7 +760,7 @@ fn recommend(latest: Result<UpdateInfo>, rule: Option<crate::compat::Rule>) -> R
     Ok(info)
 }
 
-/// The latest Sherex AMD release on GitHub. (Sherex AMD: no mirror: the one VODKA uses
+/// The latest Pixeladão release on GitHub. (Pixeladão: no mirror: the one VODKA uses
 /// publishes VODKA's NVIDIA builds.)
 fn check_latest() -> Result<UpdateInfo> {
     check_source(Source::GitHub).or_else(|api| {
@@ -768,7 +768,7 @@ fn check_latest() -> Result<UpdateInfo> {
     })
 }
 
-/// Sherex AMD: the release tagged `version`, at its usual download addresses (no API call).
+/// Pixeladão: the release tagged `version`, at its usual download addresses (no API call).
 fn release_by_tag(tag: &str) -> UpdateInfo {
     let edition = edition_of_tag(tag);
     let version = version_of_tag(tag);
@@ -798,14 +798,14 @@ fn release_by_tag(tag: &str) -> UpdateInfo {
     }
 }
 
-/// Sherex AMD: the latest release without GitHub's API (which allows 60 calls an hour to an
+/// Pixeladão: the latest release without GitHub's API (which allows 60 calls an hour to an
 /// address, often shared by a whole provider's customers): `releases/latest` redirects to the
 /// latest tag's page, and the release's files are at their usual download addresses.
 fn check_by_redirect() -> Result<UpdateInfo> {
     let client = Client::builder()
         .connect_timeout(Duration::from_secs(15))
         .timeout(Duration::from_secs(20))
-        .user_agent(format!("Sherex-AMD-Launcher/{CURRENT_VERSION}"))
+        .user_agent(format!("Pixeladao-Launcher/{CURRENT_VERSION}"))
         .redirect(reqwest::redirect::Policy::none())
         .build()
         .context("Creating HTTP client for updater")?;
@@ -820,7 +820,7 @@ fn check_by_redirect() -> Result<UpdateInfo> {
     Ok(release_by_tag(&tag))
 }
 
-/// Sherex AMD: the tag in `https://github.com/<repo>/releases/tag/<tag>`.
+/// Pixeladão: the tag in `https://github.com/<repo>/releases/tag/<tag>`.
 fn tag_from_release_url(url: &str) -> Option<String> {
     let tag = url.split("/releases/tag/").nth(1)?.split(['?', '#', '/']).next()?;
     (!tag.is_empty() && tag.bytes().all(|b| b.is_ascii_alphanumeric() || b".-_".contains(&b))).then(|| tag.to_owned())
@@ -838,7 +838,7 @@ fn check_source(source: Source) -> Result<UpdateInfo> {
     let name = source.name();
     let response = request
         .send()
-        .with_context(|| format!("Checking {name} for Sherex AMD updates"))?;
+        .with_context(|| format!("Checking {name} for Pixeladão AMD updates"))?;
     ensure!(
         response.status().is_success(),
         "{name} returned HTTP {}",
@@ -854,7 +854,7 @@ fn check_source(source: Source) -> Result<UpdateInfo> {
         .trim()
         .trim_start_matches(['v', 'V'])
         .to_owned();
-    // Sherex AMD: the full package named after this release first, any full package else.
+    // Pixeladão: the full package named after this release first, any full package else.
     let exact = format!("{ASSET_PREFIX}{latest_version}{ASSET_SUFFIX}");
     let asset = release
         .assets
@@ -919,8 +919,8 @@ fn download_verified_zip(
     let asset_url = info
         .asset_url
         .as_deref()
-        .context("Release is missing Sherex-AMD-<version>-win64.zip")?;
-    let asset_name = info.asset_name.as_deref().context("Release is missing Sherex-AMD-<version>-win64.zip")?;
+        .context("Release is missing the expected Pixeladão package ZIP")?;
+    let asset_name = info.asset_name.as_deref().context("Release is missing the expected Pixeladão package ZIP")?;
     ensure!(
         allowed_update_url(asset_url),
         "Refusing download from an unknown host"
@@ -958,7 +958,7 @@ fn download_verified_zip(
     emit_progress(
         app,
         "downloading",
-        format!("Downloading Sherex AMD v{}…", info.latest_version),
+        format!("Downloading {} v{}…", product(EDITION), info.latest_version),
         0,
         info.asset_size,
     );
@@ -1002,7 +1002,7 @@ fn download_verified_zip(
             emit_progress(
                 app,
                 "downloading",
-                format!("Downloading Sherex AMD v{}…", info.latest_version),
+                format!("Downloading {} v{}…", product(EDITION), info.latest_version),
                 downloaded,
                 total,
             );
@@ -1028,7 +1028,7 @@ fn download_verified_zip(
     Ok(temp)
 }
 
-/// Relative path allowed to be extracted from a Sherex AMD release archive (the zip's top
+/// Relative path allowed to be extracted from a Pixeladão release archive (the zip's top
 /// folder, `Sherex-AMD-<version>/`, is taken off). Only the program's own files: never
 /// `launcher-config.json`, `logs/`, `webview/`, `jogo.txt`, `data/`, `cache/` or game files
 /// (saves, F10 settings and caches live in `%LOCALAPPDATA%\sherex-amd` anyway).
@@ -1182,14 +1182,14 @@ fn apply_archive(archive_file: File, install_dir: &Path) -> Result<(Option<Vec<u
 
     ensure!(
         !entries.is_empty() || launcher_bytes.is_some(),
-        "Downloaded release archive contained no Sherex AMD files"
+        "Downloaded release archive contained no Pixeladão files"
     );
 
     // Replace vodka.exe first so if an external game process holds a lock we abort cleanly
     // before touching shader-replace/ or the launcher executable.
     entries.sort_by_key(|(rel, _)| if rel == Path::new("vodka.exe") { 0 } else { 1 });
 
-    // Sherex AMD: every file of the new release replaces the old one; what an older release
+    // Pixeladão: every file of the new release replaces the old one; what an older release
     // shipped in the package's own folders and this one does not (retired shaders, an old
     // licence) is removed once the new release is written.
     let mut shipped = std::collections::HashSet::new();
@@ -1205,7 +1205,7 @@ fn apply_archive(archive_file: File, install_dir: &Path) -> Result<(Option<Vec<u
 
 /// Download, SHA-256 verify, extract, self-replace, and relaunch VODKA from the latest GitHub Release.
 ///
-/// Sherex AMD: with `tag`, that release from the version list (an older one, a test one or the
+/// Pixeladão: with `tag`, that release from the version list (an older one, a test one or the
 /// other edition), whatever its version; else this channel's newest (`test`).
 pub fn install_and_restart(
     app: &AppHandle,
@@ -1240,13 +1240,13 @@ pub fn install_and_restart(
     };
 
     let current_exe = std::env::current_exe().context("Locating current launcher executable")?;
-    // Sherex AMD: the launcher and vodka.exe ship side by side, so the install is the launcher's
+    // Pixeladão: the launcher and vodka.exe ship side by side, so the install is the launcher's
     // own folder (a saved vodka.exe path may still name the folder the install was moved from).
     let _ = core_exe;
     let install_dir = current_exe
         .parent()
         .map(Path::to_owned)
-        .context("Could not determine the Sherex AMD install directory")?;
+        .context("Could not determine the Pixeladão install directory")?;
 
     let client = http_client(Duration::from_secs(300))?;
     let temp = download_verified_zip(app, &client, &info, &install_dir)?;
@@ -1294,7 +1294,7 @@ pub fn install_and_restart(
         None,
     );
 
-    // Sherex AMD 1.17: the new launcher waits for this one to close (one launcher at a time).
+    // Pixeladão 1.17: the new launcher waits for this one to close (one launcher at a time).
     process::command(&relaunch_target)
         .arg(crate::AFTER_UPDATE)
         .spawn()

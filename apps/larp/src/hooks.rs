@@ -1145,7 +1145,7 @@ extern "system" fn phase_invoke(phase: usize) -> u64 {
     result
 }
 
-// Sherex AMD (VIctory 8 GB): the recording threads take the heaviest queued
+// Pixeladão (VIctory 8 GB): the recording threads take the heaviest queued
 // phase first, from Port Gellhorn 0.8.5 (luannzin/port-gellhorn c4dd2f2: the
 // lighting phase began 16.6 ms into the frame and its thread ran 9.5 ms past
 // the others; 40.3 -> 36.3 ms a frame in its City1 run on an RX 7600). Same
@@ -1318,7 +1318,7 @@ mod phase_order_tests {
 
     #[test]
     fn heaviest_first_takes_the_heavy_job_of_the_run_first() {
-        // Sherex AMD (VIctory 8 GB): Port Gellhorn 0.8.5's test, on a ring of our own.
+        // Pixeladão (VIctory 8 GB): Port Gellhorn 0.8.5's test, on a ring of our own.
         static COSTS: [std::sync::atomic::AtomicU32; 256] = [const { std::sync::atomic::AtomicU32::new(0) }; 256];
         COSTS[1].store(9_500, Ordering::Relaxed);
         COSTS[5].store(300, Ordering::Relaxed);
@@ -1391,7 +1391,7 @@ static INGAME_TICK: AtomicUsize = AtomicUsize::new(0);
 extern "system" fn ingame_ticking(state: usize) -> usize {
     // SAFETY: the function as it was; its caller passes the state alone.
     let original: extern "system" fn(usize) -> usize = unsafe { std::mem::transmute(INGAME_TICK.load(Ordering::Acquire)) };
-    // Sherex AMD: AMD Anti-Lag 2's wait stands where Reflex's sleep does (one of them runs).
+    // Pixeladão: AMD Anti-Lag 2's wait stands where Reflex's sleep does (one of them runs).
     larp_hle::antilag::tick_begin();
     larp_hle::reflex::tick_begin();
     let result = original(state);

@@ -85,7 +85,7 @@ static PENDING: AtomicU64 = AtomicU64::new(0);
 // Counts since the last report (the last two are the store's size).
 static HITS: AtomicU64 = AtomicU64::new(0);
 static HIT_BYTES: AtomicU64 = AtomicU64::new(0);
-/// Sherex AMD: hits served from the copy in memory ([`mirrored`]).
+/// Pixeladão: hits served from the copy in memory ([`mirrored`]).
 static MIRROR_HITS: AtomicU64 = AtomicU64::new(0);
 static MISSES: AtomicU64 = AtomicU64::new(0);
 static BAD: AtomicU64 = AtomicU64::new(0);
@@ -208,7 +208,7 @@ pub(crate) fn open(dir: PathBuf) {
     }
 }
 
-/// Sherex AMD: the start of `data.bin` kept in the PC's memory as well, so a
+/// Pixeladão: the start of `data.bin` kept in the PC's memory as well, so a
 /// hit is a copy from memory and not a read of the disk (the streamed
 /// textures that come back while driving or turning). Only the records
 /// there when the store was read: they never change, later ones go after them.

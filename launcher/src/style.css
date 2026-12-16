@@ -2236,7 +2236,7 @@ dd {
   color: var(--warn);
 }
 
-/* Sherex AMD 1.17: the engine's INFO lines read as ordinary text, its WARN lines stay amber and
+/* Pixeladão 1.17: the engine's INFO lines read as ordinary text, its WARN lines stay amber and
    only real errors (ERROR, or a stderr line with no level) look like one. */
 .log-row[data-level="info"] .log-src,
 .log-row[data-level="info"] .log-msg {

@@ -287,15 +287,15 @@ pub fn discard_mouse() {
     }
 }
 
-/// Sherex AMD 1.17: whether `mouselook`'s look hook is in, so [`BLOCK_LOCKED`] is known.
+/// Pixeladão 1.17: whether `mouselook`'s look hook is in, so [`BLOCK_LOCKED`] is known.
 static BLOCK_KNOWN: AtomicBool = AtomicBool::new(false);
 
-/// Sherex AMD 1.17: called from `larp-hle::mouselook` once its look hook is in.
+/// Pixeladão 1.17: called from `larp-hle::mouselook` once its look hook is in.
 pub fn set_look_lock_known() {
     BLOCK_KNOWN.store(true, Ordering::Release);
 }
 
-/// Sherex AMD 1.17: the title's lock of the camera's look (its cutscenes and minigames), and
+/// Pixeladão 1.17: the title's lock of the camera's look (its cutscenes and minigames), and
 /// whether it is known (the look hook in), for `crate::pager`'s limiter.
 pub fn look_lock_by_title() -> (bool, bool) {
     (BLOCK_LOCKED.load(Ordering::Acquire), BLOCK_KNOWN.load(Ordering::Acquire))

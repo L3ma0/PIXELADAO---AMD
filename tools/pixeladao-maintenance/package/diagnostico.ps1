@@ -17,7 +17,7 @@ elseif ($all -match '\+0x3e42541') { $m = 'Falta o arquivo data\ttdb\graphics\tt
 elseif ($all -match '\+0x1ce6e13|\+0x29defb1') { $m = 'Um arquivo .rpf do jogo esta corrompido ou incompleto: copie os arquivos do jogo de novo.' }
 elseif ($all -match '\+0x2219650') { $m = 'O Series S nao aceita o upscaler em Nativo/DLAA: use Qualidade ou Desempenho.' }
 elseif ($all -match '\+0x2215c35|\+0x23cf683') { $m = 'O jogo ficou mais de 30 s compilando shaders na primeira vez: abra de novo (o que ja compilou fica salvo).' }
-elseif ($all -match 'enhanced barriers') { $m = 'A placa ou o driver nao tem as barreiras do DirectX 12 que o Sherex precisa: atualize o driver AMD Adrenalin.' }
+elseif ($all -match 'enhanced barriers') { $m = 'A placa ou o driver nao tem as barreiras do DirectX 12 que o Pixeladão precisa: atualize o driver AMD Adrenalin.' }
 if (-not (Test-Path -LiteralPath (Join-Path $env:JOGO 'appdata0.rpf'))) { $m = "Nao achei o appdata0.rpf em `"$env:JOGO`": escolha a pasta que tem o game_scarlett_master.exe junto com os arquivos .rpf." }
 Write-Host ''
 if ($m) { Write-Host " Provavel causa: $m" -ForegroundColor Yellow }

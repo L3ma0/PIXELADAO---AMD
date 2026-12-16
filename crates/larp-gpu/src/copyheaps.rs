@@ -1,5 +1,5 @@
 //! The small buffer-object copies of `crate::shadow` packed into heaps they
-//! share. Sherex AMD: ported from jaxe AMD v2026.12.10.2 and clancy-larp
+//! share. Pixeladão: ported from jaxe AMD v2026.12.10.2 and clancy-larp
 //! 1.7.5 (both GPL-3.0-or-later, from a fork of this layer).
 //!
 //! A buffer object's copy (`Shadow::uploaded_copy`) is a buffer of its bytes
@@ -75,18 +75,18 @@ fn packed(size: u64) -> bool {
 struct Filling {
     heap: ID3D12Heap,
     cutter: Cutter,
-    /// Sherex AMD 1.17: its number, for [`LIVE`].
+    /// Pixeladão 1.17: its number, for [`LIVE`].
     id: u64,
 }
 
-/// Sherex AMD 1.17: copies alive in each heap by its number (the heap being filled is there from its
+/// Pixeladão 1.17: copies alive in each heap by its number (the heap being filled is there from its
 /// first copy); a heap with none left and not being filled is gone. With the copies' bytes alive, so a
 /// line says what the heaps hold against what lives in them (`report`).
 static LIVE: Mutex<BTreeMap<u64, u32>> = Mutex::new(BTreeMap::new());
 static LIVE_BYTES: AtomicU64 = AtomicU64::new(0);
 static FILLING_ID: AtomicU64 = AtomicU64::new(u64::MAX);
 
-/// Sherex AMD 1.17: a copy's place in a heap, held by its shadow (`crate::shadow`): its drop counts the
+/// Pixeladão 1.17: a copy's place in a heap, held by its shadow (`crate::shadow`): its drop counts the
 /// copy gone.
 pub(crate) struct Placed {
     heap: u64,
@@ -106,7 +106,7 @@ impl Drop for Placed {
     }
 }
 
-/// Sherex AMD 1.17: the heaps alive, the bytes they hold, the copies' bytes alive in them and the
+/// Pixeladão 1.17: the heaps alive, the bytes they hold, the copies' bytes alive in them and the
 /// heaps holding a single copy, for the log.
 pub(crate) fn report() {
     if HEAPS.load(Relaxed) == 0 {

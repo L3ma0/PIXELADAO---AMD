@@ -2,7 +2,7 @@ use std::{env, fs, path::PathBuf};
 
 fn emit_shipped_shaders() {
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
-    // Sherex AMD: the shipped set is the larp AMD replacement shaders (`shaders/replace-amd`,
+    // Pixeladão: the shipped set is the larp AMD replacement shaders (`shaders/replace-amd`,
     // built into `shader-replace-amd-wide/`), never VODKA's own (NVIDIA) `shaders/replace`: those
     // are what an install holds, and anything else in that folder is a foreign pack.
     let shaders_dir = manifest_dir.join("../../shaders/replace-amd");

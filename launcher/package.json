@@ -1,6 +1,6 @@
 {
-  "name": "larp-launcher",
-  "version": "2.1.28",
+  "name": "pixeladao-launcher",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {

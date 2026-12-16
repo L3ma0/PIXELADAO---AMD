@@ -161,8 +161,8 @@ fn hash_source_normalized(hash: &mut blake3::Hasher, source: &str) {
 }
 
 // sherex-key-skip: begin
-/// Sherex AMD: `source` without its regions between the lines `// sherex-key-skip: begin` and
-/// `// sherex-key-skip: end`: Sherex's per-program fixes, which are keyed by the program's own
+/// Pixeladão: `source` without its regions between the lines `// sherex-key-skip: begin` and
+/// `// sherex-key-skip: end`: Pixeladão's per-program fixes, which are keyed by the program's own
 /// rules (`larp_shader::emit::rules_for`) instead, so that a fix for one program does not make
 /// every player translate every program again.
 fn sherex_key_source(source: &str) -> std::borrow::Cow<'_, str> {
@@ -185,7 +185,7 @@ fn sherex_key_source(source: &str) -> std::borrow::Cow<'_, str> {
 }
 
 // sherex-key-skip: begin
-// The warm pipeline manifest (VODKA 0.7.0, `manifest::identity`; Sherex AMD: not the translation key,
+// The warm pipeline manifest (VODKA 0.7.0, `manifest::identity`; Pixeladão: not the translation key,
 // the larp AMD translator has no kill policy by Radeon generation).
 pub(crate) fn hash_amd_settings(hash: &mut blake3::Hasher) {
     if larp_shader::emit::host_is_amd() {
@@ -255,7 +255,7 @@ fn build() -> &'static [u8; 32] {
             hash.update(value.as_encoded_bytes());
         }
 // sherex-key-skip: begin
-        // Sherex AMD 1.17: the hardware reciprocal (`larp_shader::emit::fast_rcp`), in the key only
+        // Pixeladão 1.17: the hardware reciprocal (`larp_shader::emit::fast_rcp`), in the key only
         // when on: a run without it keeps the translations it had.
         if larp_shader::emit::fast_rcp() {
             hash.update(b"LARP_FAST_RCP=1");

@@ -193,7 +193,7 @@ fn shader_heaps_change(f: impl FnOnce(&mut Vec<(u64, u64, usize)>)) {
     let read = Box::into_raw(Box::new(heaps.clone()));
     let old = SHADER_HEAPS_READ.swap(read, std::sync::atomic::Ordering::AcqRel);
     if !old.is_null() {
-        // Sherex AMD: the list replaced is freed after a grace of newer ones,
+        // Pixeladão: the list replaced is freed after a grace of newer ones,
         // not leaked (it was `Box::leak`, one list per heap made or dropped).
         let mut retired = SHADER_HEAPS_RETIRED.lock().unwrap_or_else(|e| e.into_inner());
         retired.push_back(old as usize);

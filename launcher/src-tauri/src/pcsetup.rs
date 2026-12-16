@@ -44,7 +44,7 @@ pub struct Check {
 }
 
 impl Check {
-    /// Sherex AMD 1.17: the pagefile check when it could not run.
+    /// Pixeladão 1.17: the pagefile check when it could not run.
     pub fn unknown_pagefile() -> Self {
         Self::new("pagefile", "Memória virtual (paginação)", Status::Info, "Não deu para ler.")
     }
@@ -299,7 +299,7 @@ fn managed_pagefile_drives(paging_files: &str, existing: Option<&str>, sys_drive
     drives
 }
 
-/// Sherex AMD 1.17: a PC with less RAM than this (16 GB shows as ~15.4) gets the paging file fixed
+/// Pixeladão 1.17: a PC with less RAM than this (16 GB shows as ~15.4) gets the paging file fixed
 /// at [`FIXED_PAGEFILE_MB`] on the system drive: system managed, it starts small after a restart of
 /// Windows (an RX 6600 + 16 GB: the commit limit fell to ~31.7 GB, the layer stopped sending
 /// textures, all grey) and grows only once the game already ran out; on a hard disk it is too slow.
@@ -314,7 +314,7 @@ enum PagefileFix {
     Managed,
 }
 
-/// Sherex AMD 1.17: the pagefile's status and fix for a PC of `ram_mb` with it `on_hdd`.
+/// Pixeladão 1.17: the pagefile's status and fix for a PC of `ram_mb` with it `on_hdd`.
 fn pagefile_verdict(state: &Pagefile, ram_mb: u64, on_hdd: bool) -> (Status, PagefileFix) {
     let small = ram_mb > 0 && (ram_mb as f64) < SMALL_RAM_GB * 1024.0;
     let wanted_mb = (if small { 40 } else { 36 } * 1024u64).saturating_sub(ram_mb).max(16 * 1024);
@@ -342,7 +342,7 @@ fn pagefile_drives(paging_files: &str, existing: Option<&str>, sys_drive: &str) 
     drives
 }
 
-/// Sherex AMD 1.17: whether `drive` (`C:`) is on a hard disk (`Get-PhysicalDisk` MediaType HDD);
+/// Pixeladão 1.17: whether `drive` (`C:`) is on a hard disk (`Get-PhysicalDisk` MediaType HDD);
 /// `None` when Windows does not say.
 fn drive_is_hdd(drive: &str) -> Option<bool> {
     let letter = drive.trim_end_matches(':');
@@ -432,7 +432,7 @@ fn check_pagefile(facts: &Facts) -> Check {
     }
 }
 
-/// Sherex AMD 1.17: the pagefile check alone, for the launcher's notice at its start.
+/// Pixeladão 1.17: the pagefile check alone, for the launcher's notice at its start.
 pub fn pagefile_check() -> Check {
     check_pagefile(&facts())
 }
@@ -572,7 +572,7 @@ pub fn resolve_shader_replace_dir(config: &Config, root: &Path) -> Option<PathBu
     if !config.paths.shader_replace.as_os_str().is_empty() {
         return config.paths.shader_replace.is_dir().then(|| config.paths.shader_replace.clone());
     }
-    // Sherex AMD: the AMD replacement shaders' folder beside vodka.exe (as `prepare_command` uses).
+    // Pixeladão: the AMD replacement shaders' folder beside vodka.exe (as `prepare_command` uses).
     let source_shaders = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../shaders/replace-amd");
     [root.join("shader-replace-amd-wide"), source_shaders]
         .into_iter()
@@ -785,7 +785,7 @@ pub fn apply(id: &str, config: &Config, root: &Path) -> Result<String> {
             let drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
             let ram_gb = facts().ram_gb;
             let small = ram_gb > 0.0 && ram_gb < SMALL_RAM_GB;
-            // Sherex AMD 1.17: fixed on the system drive with little RAM (`check_pagefile`).
+            // Pixeladão 1.17: fixed on the system drive with little RAM (`check_pagefile`).
             let (value, done) = if small {
                 (
                     format!("{drive}\\pagefile.sys {FIXED_PAGEFILE_MB} {FIXED_PAGEFILE_MB}"),

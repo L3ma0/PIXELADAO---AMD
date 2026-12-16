@@ -1,4 +1,4 @@
-//! Sherex AMD 2.0.29: TrueKeys (FiveNine/truekeys 0.4.4, GPL-3.0-only), native keyboard and mouse
+//! Pixeladão 2.0.29: TrueKeys (FiveNine/truekeys 0.4.4, GPL-3.0-only), native keyboard and mouse
 //! controls: each key sends the game's own control action for the player's state (on foot, each
 //! vehicle, menus, the map, the weapon wheel, the phone), the mouse turns the game's own cameras,
 //! and button prompts show keycaps. Built here from its source (`downloads\truekeys-0.4.4-src`):
@@ -101,7 +101,7 @@ pub fn sync(game_dir: &Path, root: &Path, game_exe: &str, on: bool) -> Result<St
     Ok(if done.is_empty() { "on, installed and up to date".to_owned() } else { format!("on: {}", done.join(", ")) })
 }
 
-/// Sherex AMD 2.1.28: one key line of `truekeys.ini`, for the launcher's key editor.
+/// Pixeladão 2.1.28: one key line of `truekeys.ini`, for the launcher's key editor.
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct KeyLine {

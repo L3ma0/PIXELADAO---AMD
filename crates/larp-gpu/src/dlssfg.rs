@@ -116,7 +116,7 @@ const OVER_REST: D3D12_RESOURCE_STATES = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOU
 const FAILURES_TO_GIVE_UP: u32 = 8;
 
 /// The frames FSR generates to one of the title's: the one between two of
-/// them (`frame-interpolation.md`); Sherex AMD: up to three, the others
+/// them (`frame-interpolation.md`); Pixeladão: up to three, the others
 /// made by the layer's pass ([`crate::fsrmfg`]) unless `LARP_FSR_MFG=0`.
 fn fsr_most() -> u32 {
     if crate::fsrmfg::on() { crate::fsrmfg::MOST } else { 1 }
@@ -380,7 +380,7 @@ pub fn generated_each() -> u32 {
     GENERATED_EACH.load(Relaxed)
 }
 
-/// Sherex AMD (from clancy-larp 1.7.2): whether AMD's frame generation
+/// Pixeladão (from clancy-larp 1.7.2): whether AMD's frame generation
 /// generates now (for even pacing, `crate::frame`).
 pub(crate) fn fsr_generating() -> bool {
     GENERATED_EACH.load(Relaxed) > 0 && RUNNING.load(Relaxed) == Generator::Fsr.index() as u32 + 1

@@ -89,7 +89,7 @@ pub(crate) fn async_compute() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| {
         // Default ON in VODKA (benchmarked +14.2% city 1% lows, faster load); opt out via `LARP_ASYNC_COMPUTE=0`/`off`.
-        // Sherex AMD: unset, off on an AMD host (a true compute queue overlapping graphics is
+        // Pixeladão: unset, off on an AMD host (a true compute queue overlapping graphics is
         // new in VODKA 0.5.0 and was measured on NVIDIA only); `LARP_ASYNC_COMPUTE=1` turns it on.
         let on = !one()
             && match std::env::var("LARP_ASYNC_COMPUTE").ok().as_deref().map(str::trim) {

@@ -2037,7 +2037,7 @@ impl Store {
             return;
         };
         self.limit = kept_limit(f.target(), kept_cap());
-        // Sherex AMD: past the budget itself the system moves memory to the
+        // Pixeladão: past the budget itself the system moves memory to the
         // PC's and every frame pays for it (RX 6600 log: 7.2 GB used of a
         // 6.2 GB budget, 45-70 ms frames): the kept side shrinks to an
         // eighth, no less than 32 MB. A limit the launch names (the launcher's
