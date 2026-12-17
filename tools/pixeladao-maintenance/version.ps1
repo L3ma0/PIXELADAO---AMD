@@ -1,5 +1,5 @@
 # Pixeladão: updates the launcher package version for a VODKA-based release.
-# Release versions end in .28: 1.3.28, 1.4.28, ...
+# Accepts semantic versions such as 0.1.1 and the upstream .28 scheme (1.3.28, 1.4.28, ...).
 #   tools/pixeladao-maintenance\version.ps1 -Version 1.4.28 -VodkaBase 0.5.3
 #   tools/pixeladao-maintenance\version.ps1 -Next -VodkaBase 0.5.3
 param(
@@ -14,18 +14,20 @@ function Read-Text([string]$path) { [IO.File]::ReadAllText($path) }
 function Write-Text([string]$path, [string]$text) { [IO.File]::WriteAllText($path, $text, [Text.UTF8Encoding]::new($false)) }
 function Set-FirstMatch([string]$path, [string]$pattern, [string]$replacement) {
     $text = Read-Text $path
-    $updated = [regex]::Replace($text, $pattern, $replacement, 1)
-    if ($updated -ceq $text) { throw "Nao encontrei o campo de versao em $path." }
-    Write-Text $path $updated
+    $regex = [regex]::new($pattern)
+    if (-not $regex.IsMatch($text)) { throw "Nao encontrei o campo de versao em $path." }
+    $updated = $regex.Replace($text, $replacement, 1)
+    if ($updated -cne $text) { Write-Text $path $updated }
 }
 
 $packageJson = Join-Path $root 'launcher\package.json'
 $current = ([regex]::Match((Read-Text $packageJson), '"version"\s*:\s*"([^"]+)"')).Groups[1].Value
 if ($Next) {
     $parts = $current.Split('.')
+    if ($parts.Length -ne 3) { throw "Versao atual invalida: '$current'." }
     $Version = '{0}.{1}.28' -f [int]$parts[0], ([int]$parts[1] + 1)
 }
-if ($Version -notmatch '^\d+\.\d+\.28$') { throw "A versao do Pixeladão tem que terminar em .28 (pedida: '$Version')." }
+if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Versao semantica invalida do Pixeladão: '$Version'." }
 if ($VodkaBase -notmatch '^\d+\.\d+\.\d+$') { throw "Base VODKA invalida: '$VodkaBase'." }
 $VodkaBase = $VodkaBase.TrimStart('v')
 

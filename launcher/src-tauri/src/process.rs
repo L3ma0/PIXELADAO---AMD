@@ -471,6 +471,18 @@ fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> 
         use std::os::windows::process::CommandExt;
         child.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
+    // Pixeladão: the 6-thread in-world cap leaves the title's default limit alone. During the
+    // separate shader-preparation operation, the game is not rendering; on AMD PCs with at least
+    // 28 GiB RAM and 12 logical processors, use six concurrent pipeline compiles instead of two.
+    // This fits the AMD driver's eight-job ceiling while retaining headroom for Windows/cache.
+    let hw = crate::hardware::detect();
+    if kind == Kind::Shaders
+        && !nvidia_core(root)
+        && hw.logical_cores() >= 12
+        && crate::hardware::total_ram() >= 28u64 << 30
+    {
+        child.env("LARP_IN_WORLD_PIPELINE_WORKERS", "6");
+    }
 
     config::validate_path("gameDir", &paths.game_dir)?;
     config::validate_path("cacheDir", &paths.cache_dir)?;
@@ -962,9 +974,9 @@ fn sherex_amd_env(child: &mut Command, launch: &config::LaunchOptions, nvidia: b
         .env("LARP_RT_HOLD_REARM_FRAMES", if launch.rt_hold_once { "120" } else { "30" });
     if !nvidia {
         child
-            // VODKA paths that change the card's work, off in the configuration tested on AMD (the
-            // NVIDIA core keeps VODKA's own).
-            .env("LARP_RT_FAST_TRACE", "0")
+            // Prefer faster TLAS traversal on AMD while leaving BLASes at their title-selected
+            // build preference; promoting every BLAS can inflate structures and exceed fixed slots.
+            .env("LARP_RT_FAST_TRACE", "tlas")
             .env("LARP_ALIAS_DIRECT", "0")
             .env("LARP_PLACE_MOVE", "0")
             // AMD Anti-Lag 2 (larp-gpu `antilag`): the driver's wait before the game reads the input.

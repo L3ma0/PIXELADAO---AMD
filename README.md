@@ -4,7 +4,7 @@
 
 | Versão | Sistema | Licença |
 |---|---|---|
-| 0.1.0 | Windows x64 · AMD | GPL-3.0-or-later |
+| 0.1.1 | Windows x64 · AMD | GPL-3.0-or-later |
 
 O código do motor vem do [Sherex AMD 2.1.28](https://github.com/lyrio4148-code/Sherex-AMD), baseado na VODKA 0.7.0. O Pixeladão adapta o launcher e mantém os créditos e avisos de licença dos projetos de origem.
 
@@ -12,7 +12,7 @@ O código do motor vem do [Sherex AMD 2.1.28](https://github.com/lyrio4148-code/
 
 ## Baixar e instalar
 
-Baixe o **[Pixeladão 0.1.0 — Windows x64 (AMD)](https://github.com/L3ma0/PIXELADAO---AMD/releases/tag/v0.1.0)** na página de Releases.
+Baixe o **[Pixeladão 0.1.1 — Windows x64 (AMD)](https://github.com/L3ma0/PIXELADAO---AMD/releases/tag/v0.1.1)** na página de Releases.
 
 1. Extraia o ZIP inteiro para uma pasta.
 2. Abra `pixeladao-launcher.exe` dentro da pasta extraída.

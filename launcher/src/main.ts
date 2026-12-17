@@ -1555,7 +1555,7 @@ function renderPlay(): string {
     </section>`
 
   const page = renderHome({
-    appVersion: boot?.appVersion ?? '0.1.0',
+    appVersion: boot?.appVersion ?? '0.1.1',
     gameName: config.paths.gameDir ? baseName(config.paths.gameDir) : 'GTA VI',
     gamePath: config.paths.gameDir,
     enginePath: config.paths.larpExe,
@@ -2473,10 +2473,27 @@ function renderCustomize(): string {
     </div>`
 }
 
-const FIXED_ITEMS = [
-  'Corrigida a sobreposição do nome do launcher com o botão Jogar.',
-  'Ajustada a posição do indicador de versão e status no topo.',
-  'Separada a cor do ícone das cores do tema e dos botões.',
+// Keep newest first. For each release, add a new entry at the top and retain the older history below.
+const RELEASE_HISTORY = [
+  {
+    version: '0.1.1',
+    items: [
+      'Ray Tracing: cache limitado de até 256 consultas de dimensionamento de TLAS por dispositivo; no perfil AMD, preferência por travessia rápida do TLAS sem alterar os raios ou promover BLAS.',
+      'VRAM: margem preventiva maior e liberação ampliada quando o uso ultrapassa o orçamento DXGI; perto do limite, a limpeza continua conservadora para evitar recarregamentos repetidos.',
+      'Preparação de shaders: até 6 workers para compilar pipelines em PCs AMD com pelo menos 28 GB de RAM e 12 processadores lógicos.',
+      'CPU e geometria: remove a análise de sobreposição do build de release e evita consultar o pipeline em topologias que não usam retângulos.',
+      'Texturas e DirectStorage: leituras de arquivo entram no limite de staging; o limite base sobe de 6 para 8 workers na faixa de 17–24 GB de RAM. O log ganha métricas opcionais de cache e tempos de CPU.',
+      'Saves: a busca importa apenas contêineres e arquivos reconhecidos pelo jogo.',
+    ],
+  },
+  {
+    version: '0.1.0',
+    items: [
+      'Corrigida a sobreposição do nome do launcher com o botão Jogar.',
+      'Ajustada a posição do indicador de versão e status no topo.',
+      'Separada a cor do ícone das cores do tema e dos botões.',
+    ],
+  },
 ]
 
 function renderInfo(): string {
@@ -2485,7 +2502,7 @@ function renderInfo(): string {
       <section class="info-credits card">
         <span class="customize-kicker">PIXELADÃO</span>
         <h2>Créditos</h2>
-        <p class="thanks-lead">O Pixeladão ${esc(boot?.appVersion ?? '0.1.0')} integra e adapta projetos de código aberto:</p>
+        <p class="thanks-lead">O Pixeladão ${esc(boot?.appVersion ?? '0.1.1')} integra e adapta projetos de código aberto:</p>
         <ul class="info-project-list">
           <li><strong>Pixeladão</strong><span>Base de otimização gráfica e preparação dos arquivos.</span></li>
           <li><strong>VODKA</strong><span>Motor utilizado para iniciar o jogo.</span></li>
@@ -2496,10 +2513,16 @@ function renderInfo(): string {
       <section class="info-fixes card">
         <div class="info-section-head">
           <div><span class="customize-kicker">HISTÓRICO</span><h2>Correções e melhorias</h2></div>
-          <span class="info-version">v${esc(boot?.appVersion ?? '0.1.0')}</span>
         </div>
-        <ul class="info-fix-list">${FIXED_ITEMS.map(item => `<li><span class="info-fix-check">${icons.check}</span><span>${esc(item)}</span></li>`).join('')}</ul>
-        <p class="info-fix-note">Novas correções entram aqui conforme forem sendo feitas.</p>
+        ${RELEASE_HISTORY.map(release => `
+          <section class="info-history-release" aria-label="Versão ${esc(release.version)}">
+            <div class="info-history-release-head">
+              <span class="customize-kicker">VERSÃO</span>
+              <span class="info-version">v${esc(release.version)}</span>
+            </div>
+            <ul class="info-fix-list">${release.items.map(item => `<li><span class="info-fix-check">${icons.check}</span><span>${esc(item)}</span></li>`).join('')}</ul>
+          </section>`).join('')}
+        <p class="info-fix-note">As versões mais novas ficam no topo; o histórico anterior permanece abaixo.</p>
       </section>
     </div>`
 }
@@ -5098,7 +5121,7 @@ async function runAction(name: string, triggerBtn?: HTMLButtonElement): Promise<
 }
 
 function drawUpdateUi(): void {
-  const version = boot?.appVersion || '0.1.0'
+  const version = boot?.appVersion || '0.1.1'
   drawVerChip()
   drawVersionsProgress()
   const railBtn = el<HTMLButtonElement>('rail-update-btn')

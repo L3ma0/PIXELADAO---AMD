@@ -551,6 +551,7 @@ pub(crate) struct Part {
 /// (said once).
 pub(crate) fn detile_into(layout: &larp_formats::texture::Layout, tiled: &[u8], data: *mut u8, parts: &[Part]) -> bool {
     let _zone = larp_tracy::zone!("texture: detile");
+    let _perf = crate::textureperf::begin(crate::textureperf::Stage::CpuDetile);
     for p in parts {
         let f = p.footprint.Footprint;
         let pitch = f.RowPitch as usize;
@@ -561,6 +562,7 @@ pub(crate) fn detile_into(layout: &larp_formats::texture::Layout, tiled: &[u8], 
             once!(?e, mip = p.mip, slice = p.slice, desc = ?layout.desc, "texture of a title event not detiled");
             return false;
         }
+        crate::textureperf::count(crate::textureperf::Count::CpuDetileBytes, len as u64);
     }
     true
 }

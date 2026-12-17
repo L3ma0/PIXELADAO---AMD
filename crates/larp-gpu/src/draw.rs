@@ -7766,6 +7766,9 @@ impl State {
 
     /// How the bound pipeline completes `RECTANGLES` (`HostPipeline::rects`).
     fn rect_mode(&self) -> crate::pipeline::host::RectMode {
+        if self.topology != RECTANGLES {
+            return crate::pipeline::host::RectMode::None;
+        }
         crate::pipeline::peek_host_pipeline(self.pipeline as This)
             .map_or(crate::pipeline::host::RectMode::None, |p| p.rects)
     }

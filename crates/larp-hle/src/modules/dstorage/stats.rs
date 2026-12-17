@@ -1,13 +1,13 @@
-//! Diagnostics builds: what the storage requests are and where their time
-//! goes, printed with the GPU side's report every five seconds
+//! What the storage requests are and where their time goes: release builds
+//! report every ten seconds; diagnostics also use the GPU-side report
 //! (`larp_gpu::on_report`). Requests by kind (zlib, BCPack by BC format,
 //! both, plain) with their destination bytes, destination sizes, the
 //! sources (file or memory), each request's time by phase (exclusive:
 //! the phase a stretch is in when it ends is charged it alone), the waits
 //! (in the queue before a worker takes the request; from the title's
 //! Submit to the status entry it polls), the queue's depth, the staging
-//! refusals and the decoded-result store's counts. A release build keeps
-//! the same calls, which do nothing.
+//! refusals and the decoded-result store's counts. Landing includes CPU
+//! detiling, resource preparation and its lock waits before completion.
 
 /// Where a worker's time goes while it runs a request.
 #[derive(Clone, Copy)]
@@ -23,6 +23,8 @@ pub(super) enum Phase {
     /// Looking up and reading the decoded-result store, and copying a
     /// decoded result for it.
     Store,
+    /// Delivering a completed read to the mip path, before publishing status.
+    Landing,
 }
 
 /// How a request was served.
@@ -89,7 +91,7 @@ mod on {
         }
     }
 
-    const PHASES: usize = 5;
+    const PHASES: usize = 6;
     /// Plain, decoded, stored (failed requests are counted, not timed).
     const SERVED: usize = 3;
     /// Kinds: plain, zlib, BCPack by BC format (2 + format), zlib then
@@ -313,7 +315,7 @@ mod on {
                 busy += ns.iter().sum::<u64>();
                 let per = |p: usize| ns[p] as f64 / 1e6 / n.max(1) as f64;
                 format!(
-                    "{what} {n} ({:.1} MB): read {:.2}, inflate {:.2}, unpack {:.2}, write {:.2}, store {:.2} \
+                    "{what} {n} ({:.1} MB): read {:.2}, inflate {:.2}, unpack {:.2}, write {:.2}, store {:.2}, landing {:.2} \
                      ({:.1} s in all)",
                     mb(b),
                     per(0),
@@ -321,12 +323,13 @@ mod on {
                     per(2),
                     per(3),
                     per(4),
+                    per(5),
                     ns.iter().sum::<u64>() as f64 / 1e9
                 )
             })
             .collect();
         tracing::info!(
-            "dstorage time per request, ms by phase (workers busy on average {:.2}): {}",
+            "dstorage time per request, ms by phase (measured phases busy on average {:.2}): {}",
             busy as f64 / 1e9 / seconds,
             served.join("; ")
         );

@@ -148,6 +148,10 @@ fn versioned(dir: &Path) -> Option<Container> {
         let blobs = names.split_off(2);
         let blobs: Vec<(String, PathBuf)> =
             blobs.into_iter().enumerate().map(|(i, b)| (b, version.join(i.to_string()))).collect();
+        let name = names.first()?;
+        if !game_container(name) || !game_blobs(&blobs) {
+            continue;
+        }
         if !blobs.iter().all(|(_, path)| path.is_file()) {
             continue;
         }
@@ -166,6 +170,13 @@ fn versioned(dir: &Path) -> Option<Container> {
 /// `.display` file, in a folder named by the encoded container name.
 fn flat(dir: &Path) -> Option<Container> {
     let name = decode(dir.file_name()?.to_str()?)?;
+    // A recursive scan may cross arbitrary folders named `saves` in a
+    // Downloads tree. A valid old GTA VI slot has a known container name
+    // and the title's two blob names; accepting any reversible filename
+    // (for example `LICENSE`) imports project/package folders as game saves.
+    if !game_container(&name) {
+        return None;
+    }
     let mut blobs: Vec<(String, PathBuf)> = fs::read_dir(dir)
         .ok()?
         .flatten()
@@ -175,10 +186,28 @@ fn flat(dir: &Path) -> Option<Container> {
     if blobs.is_empty() {
         return None;
     }
+    if !game_blobs(&blobs) {
+        return None;
+    }
     blobs.sort();
     let display = fs::read_to_string(dir.join(".display")).unwrap_or_default();
     let newest = blobs.iter().map(|(_, p)| modified(p)).max().unwrap_or(0);
     Some(Container { name, display, blobs, modified: newest })
+}
+
+/// Names and blobs used by this title's save containers. Without this check,
+/// scanning a broad folder such as Downloads can mistake a dependency folder
+/// containing `LICENSE` for a legacy game save, then install it as a real slot.
+fn game_container(name: &str) -> bool {
+    matches!(name, "Player" | "SettingsProfileSettings")
+        || name.strip_prefix("SARC").is_some_and(|suffix| {
+            suffix.len() == 4 && suffix.bytes().all(|b| b.is_ascii_digit())
+        })
+}
+
+fn game_blobs(blobs: &[(String, PathBuf)]) -> bool {
+    blobs.iter().any(|(name, _)| name == "Save Game Data")
+        && blobs.iter().any(|(name, _)| name == "Save Game Header")
 }
 
 /// Every container under a `saves` folder, under any user or configuration

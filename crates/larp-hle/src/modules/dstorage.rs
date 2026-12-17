@@ -480,15 +480,16 @@ fn total_ram_gib() -> Option<u64> {
     None
 }
 
-/// Physical-RAM worker tiers matching `larp_gpu::pipeline::make::memory_cap`.
-///
-/// RAM shared with pipeline compilation, staging and per-worker decode
-/// buffers limits the default worker pool. Explicit worker overrides
-/// still take precedence. Workers run at normal priority for streaming.
+/// Physical-RAM worker tiers for DirectStorage. The 17–24 GiB tier uses
+/// eight workers: the 23 GiB test host saturated its six-worker pool during
+/// a texture-read burst (245 requests queued, 42.6 ms median queue wait).
+/// The global staging limit still bounds in-flight compressed source data.
+/// Explicit worker overrides still take precedence. Workers run at normal
+/// priority for streaming.
 fn memory_cap(ram_gib: Option<u64>) -> usize {
     match ram_gib {
         Some(gb) if gb <= 16 => 4,
-        Some(gb) if gb <= 24 => 6,
+        Some(gb) if gb <= 24 => 8,
         Some(gb) if gb <= 32 => 12,
         Some(gb) if gb <= 64 => 16,
         Some(_) => 24,
@@ -590,17 +591,17 @@ fn scheduler() -> Option<&'static Scheduler> {
         start_disk_priority();
         let parallelism = std::thread::available_parallelism().map_or(4, |n| n.get());
         let ecores = crate::modules::placement::background_ecores_count();
-        let workers = std::env::var("LARP_DSTORAGE_WORKERS")
+        let override_workers = std::env::var("LARP_DSTORAGE_WORKERS")
             .or_else(|_| std::env::var("DARNER_DSTORAGE_WORKERS"))
             .ok()
-            .and_then(|n| n.trim().parse::<usize>().ok())
-            .map_or_else(
-                || {
-                    let base = dstorage_workers_for(total_ram_gib(), parallelism);
-                    streaming_workers(base, parallelism, ecores)
-                },
-                |n| n.clamp(1, 64),
-            );
+            .and_then(|n| n.trim().parse::<usize>().ok());
+        let workers = override_workers.map_or_else(
+            || {
+                let base = dstorage_workers_for(total_ram_gib(), parallelism);
+                streaming_workers(base, parallelism, ecores)
+            },
+            |n| n.clamp(1, 64),
+        );
         let started = (0..workers)
             .filter(|i| {
                 std::thread::Builder::new()
@@ -609,7 +610,8 @@ fn scheduler() -> Option<&'static Scheduler> {
                     .is_ok()
             })
             .count();
-        tracing::debug!(workers = started, "dstorage: workers");
+        tracing::info!(requested = workers, started, explicit_override = override_workers.is_some(),
+            "dstorage: worker pool (texture staging accounting v2)");
         #[cfg(feature = "diagnostics")]
         larp_gpu::on_report(stats::report);
     });
@@ -685,7 +687,7 @@ fn work(scheduler: &'static Scheduler) {
         // names a level whose copy is not queued. Its hold on the buffer's
         // memory goes with it.
         if let Some(into) = job.into.take() {
-            larp_gpu::mips::landed(into, result.is_ok());
+            stats::timed(Phase::Landing, || larp_gpu::mips::landed(into, result.is_ok()));
         }
         stats::finished(&job.request, *result.as_ref().unwrap_or(&Served::Failed));
         // Release the file handle before taking the scheduler lock and before
@@ -893,11 +895,11 @@ impl Lane {
 }
 
 /// Staging bytes a request holds while it runs: what it buffers between
-/// the file and the destination. Raw reads go straight to their
-/// destination, memory sources need none (as on the console).
+/// the file and the destination. Plain file reads also use a temporary
+/// buffer so the kernel never writes through the title's guarded pages.
+/// Memory sources are borrowed and need no file-source staging.
 fn staging_bytes(request: &Request) -> u64 {
-    let buffered = request.options & (ZLIB | BCPACK) != 0;
-    if buffered && request.options & MEMORY_SOURCE == 0 {
+    if request.options & MEMORY_SOURCE == 0 {
         u64::from(request.source_size)
     } else {
         0
@@ -1737,9 +1739,9 @@ mod queue_tests {
         assert_eq!(streaming_workers(12, 16, 0), 12);
         assert_eq!(dstorage_workers_for(Some(15), 16), 4);
         assert_eq!(dstorage_workers_for(Some(16), 16), 4);
-        assert_eq!(dstorage_workers_for(Some(17), 16), 6);
-        assert_eq!(dstorage_workers_for(Some(23), 16), 6);
-        assert_eq!(dstorage_workers_for(Some(24), 16), 6);
+        assert_eq!(dstorage_workers_for(Some(17), 16), 8);
+        assert_eq!(dstorage_workers_for(Some(23), 16), 8);
+        assert_eq!(dstorage_workers_for(Some(24), 16), 8);
         assert_eq!(dstorage_workers_for(Some(25), 16), 12);
         assert_eq!(dstorage_workers_for(Some(31), 24), 12);
         assert_eq!(dstorage_workers_for(Some(32), 16), 12);
@@ -1791,6 +1793,26 @@ mod queue_tests {
             .unsubmitted
             .push(Command::Read(QueuedRequest::new(test_req(source_size, ZLIB)), None));
         lanes.submit(id);
+    }
+
+    #[test]
+    fn plain_file_reads_cannot_bypass_source_staging_limit() {
+        let mut lanes = test_lanes(16 << 20);
+        lanes.lanes.insert(1, Lane::new(0, 8));
+        for _ in 0..2 {
+            lanes.lanes.get_mut(&1).unwrap().unsubmitted.push(Command::Read(
+                QueuedRequest::new(test_req(12 << 20, 0)), None,
+            ));
+        }
+        lanes.submit(1);
+        let first = lanes.start().expect("one buffered file read fits");
+        assert_eq!(lanes.staged, 12 << 20);
+        assert!(lanes.start().is_none(), "another buffered read must wait for staging");
+        lanes.finish(&first, Ok(()));
+        let second = lanes.start().expect("staging returned by the first read");
+        lanes.finish(&second, Ok(()));
+        assert_eq!(lanes.staged, 0);
+        assert_eq!(staging_bytes(&test_req(12 << 20, MEMORY_SOURCE)), 0);
     }
 
     #[test]

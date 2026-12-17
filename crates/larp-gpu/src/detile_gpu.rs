@@ -204,6 +204,7 @@ pub(crate) fn prepare(
     let (raw, raw_at, data) = crate::texevents::upload_memory(source.len() as u64)?;
     // SAFETY: upload_memory maps at least source.len() writable bytes at data.
     unsafe { std::ptr::copy_nonoverlapping(source.as_ptr(), data, source.len()) };
+    crate::textureperf::count(crate::textureperf::Count::GpuPreparedBytes, source.len() as u64);
     footprint.Offset = output_at;
     Some(Prepared {
         raw,

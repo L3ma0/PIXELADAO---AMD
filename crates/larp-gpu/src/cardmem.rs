@@ -119,11 +119,12 @@ pub(crate) struct Figures {
 }
 
 impl Figures {
-    /// What the layer aims to stay under: the budget less a thirty-second
-    /// of it, at least [`MARGIN_LEAST`].
-    /// (LarpCity PR #5691.)
+    /// What the layer aims to stay under: the budget less a twenty-fourth
+    /// of it, at least [`MARGIN_LEAST`]. A slightly larger margin gives the
+    /// eviction/compaction path time to react before DXGI starts moving the
+    /// process over budget (which manifests as multi-second Present stalls).
     pub(crate) fn target(&self) -> u64 {
-        self.budget.saturating_sub((self.budget / 32).max(MARGIN_LEAST))
+        self.budget.saturating_sub((self.budget / 24).max(MARGIN_LEAST))
     }
 
     /// The free space the streamed textures' heaps are held at while the
@@ -135,29 +136,37 @@ impl Figures {
     }
 
     /// Pixeladão: the free space `crate::mips` `Store::trim` holds the
-    /// streamed textures' heaps at: what the use over the target with the
-    /// [`Figures::reserve`] asks, at most the textures of a few frames (a
-    /// sixty-fourth of the budget, between [`HEAP_FREE_LEAST`] and
-    /// [`HEAP_FREE_MOST`]). Pieces freed in the heaps do not lower the card's
-    /// use (the heaps stay made), so asking more only dropped every kept
-    /// texture at every frame to read it again from the disc a moment later
-    /// (RX 6600 and RX 9070 XT logs: thousands a second, the 1% lows).
+    /// streamed textures' heaps at. When only near the target, cap the ask
+    /// conservatively (a few frames worth) to avoid dropping kept textures
+    /// every frame and re-reading them from disk (RX 6600/9070 XT logs).
+    /// When actually OVER budget, the system is already paging memory to the
+    /// PC and Present stalls dominate; in that case scale the ask to the
+    /// real overage (capped) so trim/compaction can free heap space fast.
     pub(crate) fn heap_free_asked(&self) -> u64 {
-        let over = self.used.saturating_add(self.reserve()).saturating_sub(self.target());
-        over.min((self.budget / 64).clamp(HEAP_FREE_LEAST, HEAP_FREE_MOST))
+        let over_target = self.used.saturating_add(self.reserve()).saturating_sub(self.target());
+        if over_target == 0 {
+            return 0;
+        }
+        let over_budget = self.used.saturating_sub(self.budget);
+        if over_budget > 0 {
+            // Severe: ask for the actual overage plus reserve headroom, capped.
+            let want = over_budget.saturating_add(self.reserve() / 2);
+            return want.clamp(HEAP_FREE_LEAST, HEAP_FREE_OVER_BUDGET_MOST);
+        }
+        // Mild pressure (between target and budget): keep the conservative cap.
+        over_target.min((self.budget / 64).clamp(HEAP_FREE_LEAST, HEAP_FREE_MOST))
     }
 }
 
-/// Pixeladão: the bounds of [`Figures::heap_free_asked`]'s cap.
+/// Bounds of [`Figures::heap_free_asked`]'s conservative (near-target) cap.
 const HEAP_FREE_LEAST: u64 = 64 << 20;
 const HEAP_FREE_MOST: u64 = 256 << 20;
+/// Upper bound when over budget: large enough to matter, bounded to avoid
+/// unbounded churn. Compaction/trim still only drop what exists.
+const HEAP_FREE_OVER_BUDGET_MOST: u64 = 1024 << 20;
 
-/// The least margin between the budget and the target. (A sixteenth of the
-/// budget, at least 256 MB, held a 6 GB card at 4.7-4.8 GB of a budget of
-/// 5226 MB that never moved, with streamed textures thinned for want of
-/// room.)
-/// (LarpCity PR #5691.)
-const MARGIN_LEAST: u64 = 160 << 20;
+/// The least margin between the budget and the target.
+const MARGIN_LEAST: u64 = 256 << 20;
 /// The bounds of [`Figures::reserve`].
 const RESERVE_LEAST: u64 = 256 << 20;
 const RESERVE_MOST: u64 = 1 << 30;

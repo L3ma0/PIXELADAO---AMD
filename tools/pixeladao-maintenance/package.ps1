@@ -28,7 +28,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
-if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Versao invalida: '$Version'. Use SemVer (ex.: 0.1.0)." }
+if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Versao invalida: '$Version'. Use SemVer (ex.: 0.1.1)." }
 $VodkaBase = $VodkaBase.TrimStart('v')
 $utf8 = [Text.UTF8Encoding]::new($false)
 

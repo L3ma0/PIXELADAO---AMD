@@ -109,6 +109,8 @@ use crate::askwhy::{Ask, Who};
 use crate::host::{HostList, host, transition};
 use crate::sparse::{Class, Span, Sparse};
 
+mod prebuild_cache;
+
 /// The pool's size, `LARP_RT_POSITIONS_MB` (MiB, 1 to 4095: a pool offset is a dword),
 /// default [`POOL_MB`]. The triangles alive are not known before a run counts them; the report
 /// says the pool's most used.
@@ -161,6 +163,8 @@ const NONE: u32 = u32::MAX;
 /// the empty top level and the counters' buffer.
 struct Ready {
     device: ID3D12Device5,
+    /// Sizing results belong to this device; no GPU resources are cached here.
+    prebuilds: prebuild_cache::TlasPrebuildCache,
     decode: Pass,
     positions: Pass,
     /// The empty top level (built and run before anything could bind it),
@@ -416,6 +420,7 @@ fn make_ready() -> Option<Ready> {
     let counts_gpu = unsafe { counts.GetGPUVirtualAddress() };
     Some(Ready {
         device,
+        prebuilds: prebuild_cache::TlasPrebuildCache::default(),
         decode,
         positions,
         empty,
@@ -1911,6 +1916,9 @@ pub(crate) fn memory_line() {
         "ray tracing memory (Sherex AMD): the title's blocks, what is built in them, the prebuilt structures' slabs against \
          what they hold, the top levels and the positions' copies"
     );
+    if let Some(ready) = made() {
+        ready.prebuilds.report();
+    }
 }
 
 // ---- the title's structure memory ----
@@ -3140,6 +3148,12 @@ fn job(dest: u64, inputs: u64) -> Option<Job> {
 /// build sets later (transforms, decoded indices and positions, the instances) present.
 fn size_job(ready: &Ready, job: &mut Job) {
     let stand_in = ready.empty_gpu;
+    if job.top {
+        let instances = if job.count > 0 { stand_in } else { 0 };
+        let inputs = host_inputs(true, job.flags & !0x20, job.count, &[], instances);
+        job.info = prebuild_info(ready, &inputs);
+        return;
+    }
     let mut geometries = job.geometries.clone();
     for g in job.transforms.iter().map(|t| t.0) {
         geometries[g].Anonymous.Triangles.Transform3x4 = stand_in;
@@ -3152,8 +3166,28 @@ fn size_job(ready: &Ready, job: &mut Job) {
     }
     let instances = if job.top && job.count > 0 { stand_in } else { 0 };
     let inputs = host_inputs(job.top, job.flags & !0x20, job.count, &geometries, instances);
-    // SAFETY: inputs whose descriptions live through the call; D3D12 reads no address.
-    unsafe { ready.device.GetRaytracingAccelerationStructurePrebuildInfo(&inputs, &mut job.info) };
+    job.info = prebuild_info(ready, &inputs);
+}
+
+/// D3D12 sizing depends on input descriptions, not the instance data. Only
+/// TLAS inputs have a complete scalar cache key; BLAS still queries the driver.
+fn prebuild_info(
+    ready: &Ready,
+    inputs: &D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_INPUTS,
+) -> D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO {
+    static ON: OnceLock<bool> = OnceLock::new();
+    let enabled = *ON.get_or_init(|| {
+        let enabled = crate::enabled_by_default("LARP_RT_PREBUILD_CACHE");
+        tracing::info!(enabled, "RT prebuild sizing cache: TLAS only (LARP_RT_PREBUILD_CACHE)");
+        enabled
+    });
+    ready.prebuilds.query(inputs, enabled, || {
+        let mut info = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO::default();
+        // SAFETY: description arrays live through this synchronous call;
+        // D3D12 does not dereference any GPU address for a sizing query.
+        unsafe { ready.device.GetRaytracingAccelerationStructurePrebuildInfo(inputs, &mut info) };
+        info
+    })
 }
 
 thread_local! {
@@ -3302,31 +3336,65 @@ fn describe(g: u64, stand_in: u64) -> Result<Described, Refusal> {
 /// inflates their size by ~1.47x on NVIDIA, causing BLAS copies into the title's fixed
 /// pool slots to be refused and leaving holes in RT shadows (issue #66). Set
 /// `LARP_RT_FAST_TRACE=all` to opt back into BLAS promotion or `0`/`off` to disable.
-fn fast_trace_flags(top: bool, flags: u32) -> u32 {
-    #[derive(Clone, Copy, PartialEq, Eq)]
-    enum Mode {
-        Off,
-        TlasOnly,
-        All,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FastTraceMode {
+    Off,
+    TlasOnly,
+    All,
+}
+
+fn fast_trace_mode(value: Option<&str>) -> FastTraceMode {
+    match value.map(str::trim) {
+        Some("0" | "off") => FastTraceMode::Off,
+        Some("all" | "blas") => FastTraceMode::All,
+        Some("tlas" | "tlas-only") | None => FastTraceMode::TlasOnly,
+        _ => FastTraceMode::TlasOnly,
     }
-    static MODE: std::sync::OnceLock<Mode> = std::sync::OnceLock::new();
-    let mode = *MODE.get_or_init(|| match std::env::var("LARP_RT_FAST_TRACE").ok().as_deref().map(str::trim) {
-        Some("0" | "off") => Mode::Off,
-        Some("all" | "blas") => Mode::All,
-        _ => Mode::TlasOnly,
-    });
+}
+
+fn promotes_fast_trace(mode: FastTraceMode, top: bool, flags: u32) -> bool {
     let allow_update = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_ALLOW_UPDATE.0 as u32;
-    let promote = match mode {
-        Mode::Off => false,
-        Mode::TlasOnly => top,
-        Mode::All => top || flags & allow_update == 0,
-    };
-    if promote {
+    match mode {
+        FastTraceMode::Off => false,
+        FastTraceMode::TlasOnly => top,
+        FastTraceMode::All => top || flags & allow_update == 0,
+    }
+}
+
+fn fast_trace_flags(top: bool, flags: u32) -> u32 {
+    static MODE: std::sync::OnceLock<FastTraceMode> = std::sync::OnceLock::new();
+    let mode = *MODE.get_or_init(|| fast_trace_mode(std::env::var("LARP_RT_FAST_TRACE").ok().as_deref()));
+    if promotes_fast_trace(mode, top, flags) {
         let fast_build = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_BUILD.0 as u32;
         let fast_trace = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_PREFER_FAST_TRACE.0 as u32;
         (flags & !fast_build) | fast_trace
     } else {
         flags
+    }
+}
+
+#[cfg(test)]
+mod fast_trace_tests {
+    use super::{FastTraceMode, fast_trace_mode, promotes_fast_trace};
+    use windows::Win32::Graphics::Direct3D12::D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_ALLOW_UPDATE;
+
+    #[test]
+    fn tlas_mode_prefers_traversal_without_promoting_blas() {
+        let mode = fast_trace_mode(Some("tlas"));
+        assert_eq!(mode, FastTraceMode::TlasOnly);
+        assert!(promotes_fast_trace(mode, true, 0));
+        assert!(!promotes_fast_trace(mode, false, 0));
+    }
+
+    #[test]
+    fn fast_trace_modes_parse_explicitly_and_keep_updateable_blases_fast_to_build() {
+        assert_eq!(fast_trace_mode(None), FastTraceMode::TlasOnly);
+        assert_eq!(fast_trace_mode(Some("tlas-only")), FastTraceMode::TlasOnly);
+        assert_eq!(fast_trace_mode(Some("off")), FastTraceMode::Off);
+        assert_eq!(fast_trace_mode(Some("all")), FastTraceMode::All);
+        let allow_update = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_BUILD_FLAG_ALLOW_UPDATE.0 as u32;
+        assert!(!promotes_fast_trace(FastTraceMode::All, false, allow_update));
+        assert!(promotes_fast_trace(FastTraceMode::All, false, 0));
     }
 }
 
@@ -3455,9 +3523,7 @@ pub(crate) fn prebuild(inputs: u64, stream: u64) -> Option<[u64; 3]> {
         }
         let instances = if h.top && h.count > 0 { stand_in } else { 0 };
         let inputs = host_inputs(h.top, h.flags, h.count, &geometries, instances);
-        let mut info = D3D12_RAYTRACING_ACCELERATION_STRUCTURE_PREBUILD_INFO::default();
-        // SAFETY: inputs whose descriptions live through the call; D3D12 reads no address.
-        unsafe { ready.device.GetRaytracingAccelerationStructurePrebuildInfo(&inputs, &mut info) };
+        let info = prebuild_info(ready, &inputs);
         Ok((h.top, h.top.then_some(h.count), info))
     });
     match sized {

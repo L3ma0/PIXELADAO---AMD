@@ -1126,6 +1126,8 @@ impl Late {
 fn read_late(late: &Late, by_drain: bool) {
     {
         let mut state = late.state();
+        let _perf = (by_drain && matches!(*state, Bytes::Reading))
+            .then(|| crate::textureperf::begin(crate::textureperf::Stage::DrainWait));
         while by_drain && matches!(*state, Bytes::Reading) {
             state = late.settled.wait(state).unwrap_or_else(|e| e.into_inner());
         }
@@ -1135,6 +1137,7 @@ fn read_late(late: &Late, by_drain: bool) {
         *state = Bytes::Reading;
     }
     let _zone = larp_tracy::zone!("texture events: detile");
+    let _perf = by_drain.then(|| crate::textureperf::begin(crate::textureperf::Stage::DrainRead));
     #[cfg(feature = "diagnostics")]
     let began = std::time::Instant::now();
     // No lock is held over the read: a release marks the upload and goes on.
@@ -4279,6 +4282,7 @@ pub(crate) struct Drained {
 /// detiled now. None if nothing waits.
 pub(crate) fn take() -> Option<Drained> {
     let _zone = larp_tracy::zone!("texture events: take for a submission");
+    let _perf = crate::textureperf::begin(crate::textureperf::Stage::Drain);
     #[cfg(feature = "diagnostics")]
     {
         static FRAME: AtomicU64 = AtomicU64::new(u64::MAX);

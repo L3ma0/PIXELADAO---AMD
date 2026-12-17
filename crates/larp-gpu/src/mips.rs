@@ -2022,6 +2022,7 @@ impl Store {
         if self.kept.is_empty() {
             return;
         }
+        let _perf = crate::textureperf::begin(crate::textureperf::Stage::CacheTrim);
         let frame = crate::frame::current();
         if self.looked == Some(frame) {
             self.trim_to_limit(frame);
@@ -2472,6 +2473,7 @@ impl Landing {
 
     fn wait(&self) {
         let done = self.done.lock().unwrap_or_else(|e| e.into_inner());
+        let _perf = (!*done).then(|| crate::textureperf::begin(crate::textureperf::Stage::ReadyWait));
         drop(self.woke.wait_while(done, |done| !*done).unwrap_or_else(|e| e.into_inner()));
     }
 }
@@ -2711,6 +2713,7 @@ fn publish_loaded_detile(handle: u64, hosted: &Arc<Hosted>, upload: Option<Op>, 
 }
 
 fn loaded_detile(texture: usize, shape: &Arc<Shape>, hosted: &Arc<Hosted>, bytes: &[u8]) -> (Option<Op>, Option<Unsent>) {
+    let _perf = crate::textureperf::begin(crate::textureperf::Stage::LoadedDetile);
     let layout = shape.layout();
     let mips = layout.desc.mips;
     let d = detile(shape, hosted, (0, mips), 0, bytes, false, None, LOADED_BYTES, false, false);
@@ -3450,6 +3453,21 @@ static FRAME: [AtomicU64; COUNTS] = [const { AtomicU64::new(0) }; COUNTS];
 
 #[inline]
 fn add(i: usize, n: u64) {
+    use crate::textureperf::Count;
+    let perf = match i {
+        FROM_SHOWN => Some(Count::CacheActiveHit),
+        FROM_KEPT => Some(Count::CacheKeptHit),
+        NOT_FOUND => Some(Count::CacheMiss),
+        NOT_INDEXED => Some(Count::CacheDuplicate),
+        DROPPED => Some(Count::CacheDrop),
+        DROPPED_BYTES => Some(Count::CacheDropBytes),
+        FALLBACK => Some(Count::LoadedInline),
+        DEFERRED => Some(Count::LoadedQueued),
+        _ => None,
+    };
+    if let Some(which) = perf {
+        crate::textureperf::count(which, n);
+    }
     #[cfg(feature = "diagnostics")]
     FRAME[i].fetch_add(n, Relaxed);
     #[cfg(not(feature = "diagnostics"))]
